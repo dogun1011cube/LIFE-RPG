@@ -21,7 +21,9 @@ export interface ItemDef {
   /** cold: 0..1 resistance to freezing on the frost isle */
   armor?: { defense: number; color: number; cold?: number };
   trinket?: { hp?: number; mana?: number; manaRegen?: number; crit?: number; defense?: number; attackPct?: number; cold?: number };
-  use?: { heal?: number; mana?: number; hot?: { amount: number; duration: number }; stamina?: number; buff?: string; resetSkills?: boolean; launchBoat?: boolean; upgradeSail?: boolean };
+  /** a digging tool (treasure) */
+  shovel?: boolean;
+  use?: { heal?: number; mana?: number; hot?: { amount: number; duration: number }; stamina?: number; buff?: string; resetSkills?: boolean; launchBoat?: boolean; upgradeSail?: boolean; mountCannon?: boolean; readMap?: boolean };
 }
 
 export const RARITY_COLOR: Record<Rarity, string> = {
@@ -136,6 +138,20 @@ const list: ItemDef[] = [
   { id: 'warden_core', name: '수호자의 핵', desc: '폐허의 수호자의 심장. 아직도 미약하게 맥동한다. 언젠가 문명의 동력이 될 것이다.', category: 'special', rarity: 'legendary', stack: 10, icon: { shape: 'core', c1: '#ffb547', c2: '#5fe0d8' }, value: 500 },
   { id: 'skill_tome', name: '망각의 서', desc: '읽는 순간 익힌 기술들이 머릿속에서 흩어진다. 사용하면 모든 스킬 포인트를 돌려받는다.', category: 'consumable', rarity: 'rare', stack: 5, icon: { shape: 'tome', c1: '#5a3a8a', c2: '#e9c46a' }, value: 120, use: { resetSkills: true } },
   { id: 'settlement_charter', name: '정착 헌장', desc: '새로운 정착지를 세울 권리를 증명하는 문서. 이 땅에 사람들이 모여들 날이 머지않았다. (PHASE 4: 주민 시스템에서 사용)', category: 'special', rarity: 'legendary', stack: 1, icon: { shape: 'scroll', c1: '#e9dcb5', c2: '#c0392b' }, value: 1000 },
+  // ── 산호 섬 · 해적의 바다 ───────────────────────────────
+  { id: 'coconut', name: '코코넛', desc: '야자수에서 떨어진 단단한 열매. 시원한 과즙이 목마름과 피로를 씻어 준다.', category: 'consumable', rarity: 'common', stack: 30, icon: { shape: 'coconut', c1: '#7a5432', c2: '#3a2414' }, value: 3, use: { heal: 16, stamina: 40 } },
+  { id: 'banana', name: '바나나', desc: '달콤한 열대 과일. 조금 회복된다.', category: 'consumable', rarity: 'common', stack: 40, icon: { shape: 'banana', c1: '#f2d24a', c2: '#6a5a2a' }, value: 2, use: { heal: 12 } },
+  { id: 'coral', name: '산호 조각', desc: '얕은 산호초에서 떼어 낸 붉은 산호. 장신구와 장식의 재료.', category: 'material', rarity: 'uncommon', stack: 50, icon: { shape: 'coral', c1: '#e86a5a', c2: '#d8c8a0' }, value: 6 },
+  { id: 'pearl', name: '진주', desc: '산호초 조개에서 나온 영롱한 진주. 상인들이 비싸게 산다.', category: 'material', rarity: 'rare', stack: 50, icon: { shape: 'pearl', c1: '#f4f0ea', c2: '#c8b8a8' }, value: 30 },
+  { id: 'gunpowder', name: '화약', desc: '해적들이 쓰는 검은 가루. 대포알의 재료.', category: 'material', rarity: 'uncommon', stack: 50, icon: { shape: 'keg', c1: '#3a3a3e', c2: '#8a6a3a' }, value: 8 },
+  { id: 'rum', name: '럼주', desc: '해적들의 독한 술. 마시면 체력이 차오르고 한동안 피해를 덜 받는다(방어 +).', category: 'consumable', rarity: 'uncommon', stack: 20, icon: { shape: 'bottle', c1: '#6a3a1a', c2: '#e8dcc0' }, value: 12, use: { heal: 25, buff: 'rum' } },
+  { id: 'map_fragment', name: '보물 지도 조각', desc: '찢어진 지도의 한 조각. 세 조각을 맞추면 보물 지도가 된다(제작 메뉴, 시설 필요 없음).', category: 'special', rarity: 'rare', stack: 20, icon: { shape: 'fragment', c1: '#d8c08a', c2: '#a83a2a' }, value: 15 },
+  { id: 'treasure_map', name: '보물 지도', desc: '붉은 수염이 보물을 묻은 곳이 그려진 지도. 사용하면 지도에 X 표시가 생긴다. 그곳에서 삽으로 파자.', category: 'special', rarity: 'epic', stack: 5, icon: { shape: 'map', c1: '#e0c890', c2: '#c8281e' }, value: 50, use: { readMap: true } },
+  { id: 'shovel', name: '삽', desc: '땅을 파는 철 삽. 보물 지도의 X 표시 위에서 [E]로 보물을 판다.', category: 'tool', rarity: 'uncommon', stack: 1, icon: { shape: 'shovel', c1: '#b8b8c4' }, value: 20, shovel: true },
+  { id: 'ship_cannon', name: '선박 대포', desc: '작은 배의 뱃머리에 다는 대포. 사용하면 배에 설치된다. 배 위에서 좌클릭으로 대포알을 쏜다(대포알 필요).', category: 'special', rarity: 'epic', stack: 1, icon: { shape: 'cannon', c1: '#3a3a40', c2: '#8a5a32' }, value: 120, use: { mountCannon: true } },
+  { id: 'cannonball', name: '대포알', desc: '선박 대포에 넣는 쇠공.', category: 'material', rarity: 'common', stack: 60, icon: { shape: 'cannonball', c1: '#2e2e34' }, value: 3 },
+  { id: 'captain_cutlass', name: '붉은 수염의 커틀러스', desc: '해적 선장의 휘어진 칼. 가볍고 빠르다.', category: 'weapon', rarity: 'legendary', stack: 1, icon: { shape: 'sword', c1: '#e8d07a', c2: '#8a1a1a' }, value: 380, weapon: { damage: 36, reach: 2.5, speed: 1.35, color: 0xe8d07a, kind: 'blade' } },
+  { id: 'pearl_necklace', name: '진주 목걸이', desc: '진주와 산호를 은줄에 꿴 목걸이. 바다의 기운이 마력과 생명력을 북돋는다.', category: 'accessory', rarity: 'epic', stack: 1, icon: { shape: 'amulet', c1: '#f4f0ea', c2: '#e86a5a' }, value: 260, trinket: { hp: 40, mana: 30, manaRegen: 1.5, defense: 5 } },
 ];
 
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(list.map((i) => [i.id, i]));

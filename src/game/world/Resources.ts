@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { EMBER_ISLE, FROST_ISLE, MAP_REGION, SPAWN } from '../config';
+import { CORAL_ISLE, EMBER_ISLE, FROST_ISLE, MAP_REGION, SPAWN } from '../config';
 import { hash2, mulberry32 } from '../core/Random';
 import { smoothstep } from '../core/math';
 import { NODES, TREE_TYPES, type NodeTypeId } from '../data/nodes';
-import { BIOME, FROZEN_LAKE, VOLCANO, type Terrain } from './Terrain';
+import { BIOME, FROZEN_LAKE, LAGOON, VOLCANO, type Terrain } from './Terrain';
 import type { CollisionWorld, CircleCollider } from './Colliders';
 
 export interface ResourceNode {
@@ -267,7 +267,76 @@ function buildVisuals(): Record<NodeTypeId, PartDef[]> {
   }
   const sbFruit = merge(sbFruits);
 
+  // ── 산호 섬 nodes
+  // palm: a leaning, segmented trunk with drooping fronds and a cluster of coconuts
+  const palmGeos: THREE.BufferGeometry[] = [];
+  let px = 0;
+  let py = 0;
+  for (let i = 0; i < 6; i++) {
+    const lean = 0.08 + i * 0.035;
+    const seg = paint(at(new THREE.CylinderGeometry(0.15 - i * 0.012, 0.19 - i * 0.012, 1.0, 7), 0, 0, 0, 1, 1, 1, 0, -lean), i % 2 ? 0x8a6a48 : 0x7a5a3a, 180 + i, 0.06);
+    seg.translate(px + Math.sin(lean) * 0.5, py + 0.5, 0);
+    palmGeos.push(seg);
+    px += Math.sin(lean) * 1.0;
+    py += Math.cos(lean) * 0.98;
+  }
+  const top = { x: px, y: py };
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    const frond = new THREE.ConeGeometry(0.42, 2.8, 4, 1);
+    frond.scale(1, 1, 0.18);
+    frond.translate(0, 1.4, 0);
+    frond.rotateZ(-1.9); // droop outward
+    frond.rotateY(a);
+    frond.translate(top.x, top.y + 0.1, 0);
+    palmGeos.push(paint(frond, k % 2 ? 0x3f8a34 : 0x4a9a3a, 190 + k, 0.1));
+  }
+  const palmLeaves = merge(palmGeos);
+  const nuts: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + 0.4;
+    nuts.push(paint(at(new THREE.IcosahedronGeometry(0.17, 0), top.x + Math.cos(a) * 0.22, top.y - 0.2, Math.sin(a) * 0.22), 0x6a4a2a, 200 + k, 0.1));
+  }
+  const coconuts = merge(nuts);
+  const palmStump = merge([paint(at(new THREE.CylinderGeometry(0.17, 0.2, 0.45, 7), 0, 0.22, 0), 0x7a5a3a, 205, 0.06)]);
+  // banana plant: a short stem with big paddle leaves and a yellow bunch
+  const banGeos: THREE.BufferGeometry[] = [paint(at(new THREE.CylinderGeometry(0.1, 0.14, 1.6, 6), 0, 0.8, 0), 0x6a8a3a, 210, 0.08)];
+  for (let k = 0; k < 6; k++) {
+    const leaf = new THREE.PlaneGeometry(0.5, 1.7, 1, 2);
+    leaf.translate(0, 0.85, 0);
+    leaf.rotateX(-0.9);
+    leaf.rotateY((k / 6) * Math.PI * 2);
+    leaf.translate(0, 1.5, 0);
+    banGeos.push(paint(leaf, k % 2 ? 0x4f9a3a : 0x5aa842, 211 + k, 0.1));
+  }
+  const bananaBody = merge(banGeos);
+  const bunch = merge([0, 1, 2, 3, 4].map((k) => paint(at(new THREE.CapsuleGeometry(0.05, 0.22, 2, 5), 0.18 + (k % 2) * 0.05, 1.15 + k * 0.06, (k - 2) * 0.06, 1, 1, 1, 0.4, 0.5), 0xf2d24a, 220 + k, 0.1)));
+  // coral: branchy pink / orange fingers and a fan
+  const coralGeos: THREE.BufferGeometry[] = [paint(jitter(at(new THREE.DodecahedronGeometry(0.45, 0), 0, 0.05, 0, 1.4, 0.45, 1.2), 0.25, 230), 0xc8b89a, 231, 0.1)];
+  const korng = mulberry32(232);
+  for (let k = 0; k < 9; k++) {
+    const a = korng() * Math.PI * 2;
+    const r = korng() * 0.45;
+    const h = 0.5 + korng() * 0.7;
+    coralGeos.push(paint(at(new THREE.ConeGeometry(0.09, h, 5), Math.cos(a) * r, 0.2 + h / 2, Math.sin(a) * r, 1, 1, 1, (korng() - 0.5) * 0.8, (korng() - 0.5) * 0.8), k % 3 === 0 ? 0xf09a4a : 0xe8606a, 233 + k, 0.12));
+  }
+  const fan = new THREE.CircleGeometry(0.5, 10, 0, Math.PI);
+  fan.translate(0.3, 0.3, 0);
+  coralGeos.push(paint(fan, 0xb85aa8, 245, 0.12));
+  const coralGeo = merge(coralGeos);
+  const coralMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7, side: THREE.DoubleSide });
+
   return {
+    palm: [
+      { geo: palmLeaves, mat: foliage, when: 'alive', shadow: true },
+      { geo: coconuts, mat: solid, when: 'alive', shadow: false },
+      { geo: palmStump, mat: solid, when: 'depleted', shadow: false },
+    ],
+    banana: [
+      { geo: bananaBody, mat: plant, when: 'always', shadow: true },
+      { geo: bunch, mat: solid, when: 'alive', shadow: false },
+    ],
+    coral: [{ geo: coralGeo, mat: coralMat, when: 'alive', shadow: false }],
     snowpine: [
       { geo: snowpine, mat: foliage, when: 'alive', shadow: true },
       { geo: stump, mat: solid, when: 'depleted', shadow: false },
@@ -470,6 +539,50 @@ export class ResourceSystem {
     // Appended after the home island so saved node ids stay valid
     this.generateEmber();
     this.generateFrost();
+    this.generateCoral();
+  }
+
+  /** The coral isle: palms on the beaches and in the jungle, bananas, and coral on the reef. */
+  private generateCoral() {
+    const C = CORAL_ISLE;
+    const half = C.size / 2;
+    const step = 5;
+    const seed = this.seed + 9000;
+    let ix = 0;
+    for (let gx = C.cx - half + step / 2; gx < C.cx + half; gx += step, ix++) {
+      let iz = 0;
+      for (let gz = C.cz - half + step / 2; gz < C.cz + half; gz += step, iz++) {
+        const r1 = hash2(ix, iz, seed + 11);
+        const x = gx + (hash2(ix, iz, seed + 12) - 0.5) * step * 0.9;
+        const z = gz + (hash2(ix, iz, seed + 13) - 0.5) * step * 0.9;
+        const h = this.terrain.heightAt(x, z);
+        let type: NodeTypeId | null = null;
+        const rot = hash2(ix, iz, seed + 15) * Math.PI * 2;
+        const sc = hash2(ix, iz, seed + 16);
+        // coral grows on the shallow reef (wade out to it)
+        if (h < -0.25 && h > -1.05) {
+          if (!this.canPlace(x, z, -1.1) || Math.hypot(x - LAGOON.x, z - LAGOON.z) < LAGOON.r - 6) continue;
+          if (r1 < 0.22) this.add('coral', x, z, rot, 0.8 + sc * 0.6);
+          continue;
+        }
+        if (!this.canPlace(x, z)) continue;
+        const biome = this.terrain.biomeAt(x, z);
+        const slope = this.terrain.slopeAt(x, z);
+        if (biome === BIOME.jungle) {
+          const f = this.terrain.forestAt(x, z);
+          if (r1 < 0.05 + Math.max(0, f) * 0.3) type = 'palm';
+          else if (r1 < 0.075 + Math.max(0, f) * 0.3) type = 'banana';
+          else if (r1 < 0.095 + Math.max(0, f) * 0.3) type = r1 < 0.085 + Math.max(0, f) * 0.3 ? 'rock' : 'fiber';
+        } else if (biome === BIOME.coralsand) {
+          if (r1 < 0.03) type = 'palm';
+          else if (r1 < 0.038) type = 'rock';
+        }
+        if (!type) continue;
+        if (type === 'palm' && slope > 0.85) continue;
+        const scale = type === 'palm' ? 0.85 + sc * 0.45 : type === 'rock' ? 0.6 + sc * 0.5 : 0.85 + sc * 0.4;
+        this.add(type, x, z, rot, scale);
+      }
+    }
   }
 
   /** The frost isle: snowy pines on the tundra, silver and frost crystals in the glaciers. */

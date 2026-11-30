@@ -1,4 +1,4 @@
-export type EnemyModel = 'slime' | 'wolf' | 'golem' | 'wisp' | 'warden' | 'skeleton' | 'archer' | 'keeper' | 'magma_slime' | 'ash_wolf' | 'lava_golem' | 'fire_wisp' | 'titan' | 'cinder' | 'sentinel' | 'frozen' | 'frost_wolf' | 'frost_slime' | 'yeti' | 'ice_wisp' | 'witch';
+export type EnemyModel = 'slime' | 'wolf' | 'golem' | 'wisp' | 'warden' | 'skeleton' | 'archer' | 'keeper' | 'magma_slime' | 'ash_wolf' | 'lava_golem' | 'fire_wisp' | 'titan' | 'cinder' | 'sentinel' | 'frozen' | 'frost_wolf' | 'frost_slime' | 'yeti' | 'ice_wisp' | 'witch' | 'crab' | 'pirate' | 'gunner' | 'captain';
 
 export interface AttackDef {
   kind: 'melee' | 'lunge' | 'slam' | 'ranged' | 'burst' | 'summon';
@@ -246,6 +246,46 @@ const list: EnemyDef[] = [
       { kind: 'burst', range: 30, minRange: 4, windup: 1.0, active: 0.1, recover: 1.2, mult: 0.7, projCount: 14, projSpeed: 10, weight: 1, phase: 2, color: 0x9ae8ff },
     ],
     drops: [{ item: 'frost_heart', chance: 1, min: 1, max: 1 }, { item: 'frost_crystal', chance: 1, min: 3, max: 5 }, { item: 'silver_ingot', chance: 1, min: 3, max: 5 }],
+  },
+  // ── 산호 섬 · 해적 ─────────────────────────────────────
+  {
+    id: 'giant_crab', name: '거대 게', level: 13, model: 'crab', hp: 240, damage: 24, defense: 18, speed: 1.6, chaseSpeed: 4.2,
+    radius: 0.85, height: 1.0, scale: 1.1, aggroRange: 10, leash: 28, cooldown: 1.15, poise: 22, xp: 85,
+    attacks: [
+      { kind: 'melee', range: 2.3, windup: 0.45, active: 0.15, recover: 0.5, mult: 1, arc: 90, weight: 1.2 },
+      { kind: 'slam', range: 2.6, windup: 0.85, active: 0.2, recover: 0.9, mult: 1.25, aoe: 2.8, weight: 0.6 },
+    ],
+    drops: [{ item: 'raw_meat', chance: 0.9, min: 1, max: 2 }, { item: 'coral', chance: 0.3, min: 1, max: 2 }, { item: 'pearl', chance: 0.06, min: 1, max: 1 }],
+  },
+  {
+    id: 'pirate_cutlass', name: '해적 칼잡이', level: 15, model: 'pirate', hp: 280, damage: 30, defense: 10, speed: 1.8, chaseSpeed: 4.8,
+    radius: 0.5, height: 1.85, scale: 1, aggroRange: 16, leash: 34, cooldown: 0.95, poise: 18, xp: 110,
+    attacks: [
+      { kind: 'melee', range: 2.3, windup: 0.42, active: 0.15, recover: 0.45, mult: 1, arc: 100, weight: 1.2 },
+      { kind: 'lunge', range: 6, minRange: 3, windup: 0.65, active: 0.35, recover: 0.8, mult: 1.25, lungeSpeed: 13, weight: 0.6 },
+    ],
+    drops: [{ item: 'coin', chance: 0.85, min: 3, max: 8 }, { item: 'map_fragment', chance: 0.14, min: 1, max: 1 }, { item: 'rum', chance: 0.15, min: 1, max: 1 }, { item: 'gunpowder', chance: 0.2, min: 1, max: 2 }],
+  },
+  {
+    id: 'pirate_gunner', name: '해적 총잡이', level: 15, model: 'gunner', hp: 200, damage: 34, defense: 6, speed: 1.7, chaseSpeed: 4.0,
+    radius: 0.5, height: 1.85, scale: 1, aggroRange: 22, leash: 36, cooldown: 1.7, poise: 0, xp: 115, keepDistance: 10,
+    attacks: [
+      { kind: 'ranged', range: 22, minRange: 3, windup: 1.15, active: 0.1, recover: 0.9, mult: 1, projSpeed: 30, homing: 0.04, color: 0xffd27a, weight: 1.5 },
+      { kind: 'melee', range: 2.1, windup: 0.5, active: 0.15, recover: 0.6, mult: 0.7, arc: 80, weight: 1 },
+    ],
+    drops: [{ item: 'coin', chance: 0.85, min: 3, max: 8 }, { item: 'gunpowder', chance: 0.45, min: 1, max: 2 }, { item: 'map_fragment', chance: 0.14, min: 1, max: 1 }],
+  },
+  {
+    id: 'pirate_captain', name: '붉은 수염', level: 18, model: 'captain', bossTitle: '바다를 공포에 떨게 한 해적 선장', hp: 2200, damage: 34, defense: 14, speed: 1.8, chaseSpeed: 4.4,
+    radius: 0.6, height: 2.1, scale: 1, aggroRange: 26, leash: 30, cooldown: 1.0, poise: 50, xp: 1400, boss: true,
+    attacks: [
+      { kind: 'melee', range: 2.6, windup: 0.5, active: 0.15, recover: 0.45, mult: 1, arc: 120, weight: 1.4 },
+      { kind: 'lunge', range: 8, minRange: 3.5, windup: 0.7, active: 0.4, recover: 0.9, mult: 1.3, lungeSpeed: 16, weight: 0.9 },
+      { kind: 'ranged', range: 18, minRange: 4, windup: 0.8, active: 0.1, recover: 0.8, mult: 0.9, projSpeed: 32, homing: 0.08, color: 0xffd27a, weight: 1 },
+      { kind: 'summon', range: 30, windup: 1.1, active: 0.1, recover: 1.0, mult: 0, summon: 'pirate_cutlass', count: 2, weight: 0.6, phase: 2 },
+      { kind: 'burst', range: 30, minRange: 4, windup: 1.1, active: 0.1, recover: 1.2, mult: 0.7, projCount: 12, projSpeed: 16, weight: 0.8, phase: 2, color: 0xffb04a },
+    ],
+    drops: [{ item: 'captain_cutlass', chance: 1, min: 1, max: 1 }, { item: 'map_fragment', chance: 1, min: 2, max: 2 }, { item: 'coin', chance: 1, min: 60, max: 90 }, { item: 'rum', chance: 1, min: 2, max: 3 }],
   },
   {
     id: 'raider_skeleton', name: '떠도는 해골', level: 5, model: 'skeleton', hp: 78, damage: 12, defense: 4, speed: 1.6, chaseSpeed: 4.0,

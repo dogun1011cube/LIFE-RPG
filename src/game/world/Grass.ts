@@ -109,7 +109,7 @@ export class GrassSystem {
       const x = cx * CHUNK + rng() * CHUNK;
       const z = cz * CHUNK + rng() * CHUNK;
       const b = this.terrain.biomeAt(x, z);
-      if (b !== BIOME.meadow && b !== BIOME.forest && b !== BIOME.highlands && b !== BIOME.ash) continue;
+      if (b !== BIOME.meadow && b !== BIOME.forest && b !== BIOME.highlands && b !== BIOME.ash && b !== BIOME.jungle) continue;
       if (b === BIOME.highlands && rng() < 0.6) continue;
       // the ember isle: sparse tufts of dry grass on the ash plains
       if (b === BIOME.ash && (rng() < 0.75 || this.terrain.forestAt(x, z) < -0.05)) continue;
@@ -117,7 +117,7 @@ export class GrassSystem {
       if (h < 1.6) continue;
       if (this.terrain.slopeAt(x, z) > 0.65) continue;
       if (this.blocked(x, z)) continue;
-      const height = (b === BIOME.forest ? 0.26 : 0.32) + rng() * 0.3;
+      const height = (b === BIOME.forest ? 0.26 : b === BIOME.jungle ? 0.4 : 0.32) + rng() * 0.3;
       q.setFromAxisAngle(up, rng() * Math.PI * 2);
       m4.compose(p.set(x, h - 0.03, z), q, s.set(1, height, 1));
       mats.push(m4.clone());

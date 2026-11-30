@@ -55,13 +55,14 @@ export function derivePlayerStats(p: PlayerState): DerivedStats {
   const slowed = p.buffs.some((b) => b.id === 'slow');
   const rested = p.buffs.some((b) => b.id === 'rested');
   const wet = p.buffs.some((b) => b.id === 'wet');
+  const rum = p.buffs.some((b) => b.id === 'rum');
   const baseHp = 100 + (p.level - 1) * 10 + at.vit * 12 + (t?.hp ?? 0);
   const attackPct = 1 + rank(p, 'c_fury') * 0.06 + (t?.attackPct ?? 0);
   return {
     maxHp: Math.round(baseHp * (1 + rank(p, 'c_vigor') * 0.08)),
     maxStamina: Math.round(100 + at.end * 8),
     attack: (3 + p.level + at.str * 2 + (w?.damage ?? 1)) * attackPct,
-    defense: (a?.defense ?? 0) + at.vit * 0.5 + (t?.defense ?? 0),
+    defense: (a?.defense ?? 0) + at.vit * 0.5 + (t?.defense ?? 0) + (rum ? 8 : 0),
     critChance: 0.05 + at.agi * 0.012 + (t?.crit ?? 0),
     critMult: 1.75,
     moveMult: (1 + at.agi * 0.01 + rank(p, 's_runner') * 0.04) * (slowed ? 0.6 : 1),

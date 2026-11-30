@@ -3,6 +3,7 @@ import { ENEMIES, type AttackDef, type EnemyDef } from '../data/enemies';
 import { BOSS_ARENA } from '../data/locations';
 import { WORLD } from '../config';
 import { angleDiff, dampAngle } from '../core/math';
+import { COVE } from '../data/pirates';
 import { BIOME, VOLCANO } from '../world/Terrain';
 import { ringTexture } from '../world/textures';
 import { buildEnemyRig, type EnemyRig } from './EnemyModels';
@@ -101,8 +102,14 @@ const SPAWN_TABLE_FROST: Record<number, { day: [string, number][]; night: [strin
   [BIOME.frostshore]: { day: [['frost_slime', 0.6]], night: [['frost_slime', 0.5], ['ice_wisp', 0.5]] },
 };
 
-const GROUP: Record<string, [number, number]> = { frost_slime: [1, 2], frost_wolf: [2, 3], yeti: [1, 1], ice_wisp: [1, 2], slime: [1, 3], wolf: [2, 3], golem: [1, 1], wisp: [1, 2], magma_slime: [1, 3], ash_wolf: [2, 3], lava_golem: [1, 1], fire_wisp: [1, 2] };
-const TYPE_CAP: Record<string, number> = { frost_slime: 6, frost_wolf: 6, yeti: 2, ice_wisp: 4, golem: 3, wolf: 6, wisp: 4, slime: 8, magma_slime: 7, ash_wolf: 6, lava_golem: 3, fire_wisp: 4 };
+/** 산호 섬 */
+const SPAWN_TABLE_CORAL: Record<number, { day: [string, number][]; night: [string, number][] }> = {
+  [BIOME.coralsand]: { day: [['giant_crab', 1]], night: [['giant_crab', 1], ['pirate_cutlass', 0.4]] },
+  [BIOME.jungle]: { day: [['pirate_cutlass', 0.6], ['giant_crab', 0.3]], night: [['pirate_cutlass', 1], ['pirate_gunner', 0.8]] },
+};
+
+const GROUP: Record<string, [number, number]> = { giant_crab: [1, 2], pirate_cutlass: [1, 2], pirate_gunner: [1, 1], frost_slime: [1, 2], frost_wolf: [2, 3], yeti: [1, 1], ice_wisp: [1, 2], slime: [1, 3], wolf: [2, 3], golem: [1, 1], wisp: [1, 2], magma_slime: [1, 3], ash_wolf: [2, 3], lava_golem: [1, 1], fire_wisp: [1, 2] };
+const TYPE_CAP: Record<string, number> = { giant_crab: 5, pirate_cutlass: 5, pirate_gunner: 3, frost_slime: 6, frost_wolf: 6, yeti: 2, ice_wisp: 4, golem: 3, wolf: 6, wisp: 4, slime: 8, magma_slime: 7, ash_wolf: 6, lava_golem: 3, fire_wisp: 4 };
 
 /** Spawning, AI, combat resolution for all hostile creatures. */
 export class EnemyManager {
@@ -208,7 +215,9 @@ export class EnemyManager {
       if (game.terrain.heightAt(x, z) < 1.2) continue;
       const biome = game.terrain.biomeAt(x, z);
       const isl = game.terrain.islandId(x, z);
-      const table = isl === 'ember' ? SPAWN_TABLE_EMBER[biome] : isl === 'frost' ? SPAWN_TABLE_FROST[biome] : SPAWN_TABLE[biome];
+      const table = isl === 'ember' ? SPAWN_TABLE_EMBER[biome] : isl === 'frost' ? SPAWN_TABLE_FROST[biome] : isl === 'coral' ? SPAWN_TABLE_CORAL[biome] : SPAWN_TABLE[biome];
+      // the pirate cove has its own garrison (systems/Pirates)
+      if (isl === 'coral' && Math.hypot(x - COVE.x, z - COVE.z) < COVE.r + 22) continue;
       if (!table) continue;
       const opts = night ? table.night : table.day;
       const total = opts.reduce((s, o) => s + o[1], 0);

@@ -82,6 +82,89 @@ function shapeSvg(shape: string, c1: string, c2: string): ReactElement {
           <circle cx="19" cy="18" r="3" fill="white" opacity="0.6" />
         </g>
       );
+    case 'coconut':
+      return (
+        <g stroke={stroke} strokeWidth="1.5">
+          <circle cx="24" cy="27" r="13" fill={c1} />
+          <path d="M14 22 C18 18 30 18 34 22" fill="none" stroke="rgba(0,0,0,0.3)" />
+          <circle cx="20" cy="24" r="1.8" fill={c2} stroke="none" />
+          <circle cx="26" cy="23" r="1.8" fill={c2} stroke="none" />
+          <circle cx="23" cy="28" r="1.8" fill={c2} stroke="none" />
+        </g>
+      );
+    case 'banana':
+      return (
+        <g stroke={stroke} strokeWidth="1.5">
+          <path d="M10 16 C12 34 26 42 40 34 C30 34 20 28 16 14 Z" fill={c1} />
+          <path d="M14 13 L10 16" stroke={c2} strokeWidth="3" strokeLinecap="round" />
+        </g>
+      );
+    case 'pearl':
+      return (
+        <g stroke={stroke} strokeWidth="1.5">
+          <path d="M6 30 C10 18 38 18 42 30 C36 40 12 40 6 30 Z" fill={c2} />
+          <circle cx="24" cy="26" r="8" fill={c1} />
+          <circle cx="21" cy="23" r="2.4" fill="white" opacity="0.8" stroke="none" />
+        </g>
+      );
+    case 'coral':
+      return (
+        <g stroke={stroke} strokeWidth="1.5" strokeLinecap="round" fill="none">
+          <path d="M24 42 V24 M24 30 L14 20 M14 20 V12 M14 20 L8 16 M24 26 L34 16 M34 16 V8 M34 16 L40 14 M24 24 L22 10" stroke={c1} strokeWidth="4.5" />
+          <path d="M16 42 h16" stroke={c2} strokeWidth="3" />
+        </g>
+      );
+    case 'map':
+      return (
+        <g stroke={stroke} strokeWidth="1.5">
+          <path d="M6 12 L18 8 L30 12 L42 8 L42 36 L30 40 L18 36 L6 40 Z" fill={c1} />
+          <path d="M18 8 V36 M30 12 V40" stroke="rgba(0,0,0,0.25)" />
+          <path d="M12 30 C16 24 22 28 26 22" fill="none" stroke="rgba(120,60,30,0.7)" strokeDasharray="2 2" />
+          <path d="M30 18 l6 6 M36 18 l-6 6" stroke={c2} strokeWidth="2.5" />
+        </g>
+      );
+    case 'shovel':
+      return (
+        <g stroke={stroke} strokeWidth="1.5">
+          <path d="M34 8 L16 30" stroke="#7a5230" strokeWidth="4" strokeLinecap="round" />
+          <path d="M30 6 h8 v4 h-8 Z" fill="#7a5230" />
+          <path d="M14 26 L22 34 L14 42 C10 42 6 38 6 34 Z" fill={c1} />
+        </g>
+      );
+    case 'cannon':
+      return (
+        <g stroke={stroke} strokeWidth="1.5">
+          <path d="M8 22 L36 14 L38 24 L10 32 Z" fill={c1} />
+          <circle cx="38" cy="19" r="4" fill="#222" />
+          <circle cx="18" cy="34" r="6" fill={c2} />
+          <circle cx="18" cy="34" r="2" fill="#333" />
+        </g>
+      );
+    case 'cannonball':
+      return (
+        <g stroke={stroke} strokeWidth="1.5">
+          <circle cx="19" cy="29" r="9" fill={c1} />
+          <circle cx="31" cy="31" r="8" fill={c1} />
+          <circle cx="25" cy="19" r="8" fill={c1} />
+          <circle cx="22" cy="16" r="2" fill="white" opacity="0.35" stroke="none" />
+        </g>
+      );
+    case 'keg':
+      return (
+        <g stroke={stroke} strokeWidth="1.5">
+          <path d="M12 10 C9 18 9 30 12 38 L36 38 C39 30 39 18 36 10 Z" fill={c1} />
+          <path d="M10 18 h28 M10 30 h28" stroke={c2} strokeWidth="2.5" />
+          <path d="M24 10 V4" stroke="#ddd" strokeWidth="2" />
+        </g>
+      );
+    case 'bottle':
+      return (
+        <g stroke={stroke} strokeWidth="1.5">
+          <path d="M20 6 h8 v10 C34 20 34 26 34 40 L14 40 C14 26 14 20 20 16 Z" fill={c1} />
+          <rect x="19" y="4" width="10" height="4" fill="#8a5a32" />
+          <rect x="16" y="24" width="16" height="9" fill={c2} />
+        </g>
+      );
     case 'fragment':
       return (
         <g stroke={stroke} strokeWidth="1.5">

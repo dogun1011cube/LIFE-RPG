@@ -30,6 +30,46 @@ export const WEATHER_INFO_FROST: Record<WeatherKind, { name: string; icon: strin
   fog: { name: '얼음 안개', icon: '🌫', desc: '시야가 좁아짐 · 괴물이 늦게 알아챔' },
 };
 
+/** On the coral isle: warm tropical showers, tropical storms and sea fog. */
+export const WEATHER_INFO_CORAL: Record<WeatherKind, { name: string; icon: string; desc: string }> = {
+  clear: { name: '맑음', icon: '☀', desc: '' },
+  cloudy: { name: '흐림', icon: '☁', desc: '' },
+  rain: { name: '열대 소나기', icon: '🌦', desc: '세차지만 금방 그친다 · 밖에 있으면 젖음' },
+  storm: { name: '열대 폭풍', icon: '🌀', desc: '벼락 주의 · 거센 파도로 배가 느려짐' },
+  fog: { name: '바다 안개', icon: '🌫', desc: '시야가 좁아짐 · 괴물이 늦게 알아챔' },
+};
+
+export type WeatherIsland = 'home' | 'ember' | 'frost' | 'coral';
+export const WEATHER_ISLANDS: WeatherIsland[] = ['home', 'ember', 'frost', 'coral'];
+const INFO_BY_ISLAND: Record<WeatherIsland, Record<WeatherKind, { name: string; icon: string; desc: string }>> = {
+  home: WEATHER_INFO,
+  ember: WEATHER_INFO_EMBER,
+  frost: WEATHER_INFO_FROST,
+  coral: WEATHER_INFO_CORAL,
+};
+export const ISLAND_NAME: Record<WeatherIsland, string> = { home: '고향 섬', ember: '잿불 섬', frost: '서리 섬', coral: '산호 섬' };
+
+/** Each island leans towards its own weather (multipliers on the transition weights) ... */
+const BIAS: Record<WeatherIsland, Partial<Record<WeatherKind, number>>> = {
+  home: {},
+  ember: { fog: 1.4, rain: 1.2 },
+  frost: { rain: 1.5, storm: 1.25, clear: 0.8 },
+  coral: { rain: 1.7, fog: 0.5, clear: 1.2 },
+};
+/** ... and some weather passes quicker there (tropical showers). */
+const DURATION: Record<WeatherIsland, Partial<Record<WeatherKind, number>>> = {
+  home: {},
+  ember: {},
+  frost: { storm: 1.2 },
+  coral: { rain: 0.45, storm: 0.7 },
+};
+
+interface IslandWeather {
+  kind: WeatherKind;
+  /** seconds until the next change */
+  timer: number;
+}
+
 /** Markov transitions between weather kinds. */
 const NEXT: Record<WeatherKind, [WeatherKind, number][]> = {
   clear: [['clear', 0.5], ['cloudy', 0.3], ['rain', 0.1], ['fog', 0.1]],
@@ -64,14 +104,18 @@ const bombGeo = new THREE.IcosahedronGeometry(0.55, 0);
 const bombMat = new THREE.MeshStandardMaterial({ color: 0xff6a1a, emissive: 0xff4a0a, emissiveIntensity: 2, roughness: 0.6 });
 
 /**
- * Weather: clear / cloudy / rain / storm / fog, changing every few in-game hours.
+ * Weather: clear / cloudy / rain / storm / fog. Every island has its own weather that changes every few
+ * in-game hours; you see (and feel) the weather of the island you are on, or of the nearest one at sea.
  * Drives the sky and fog (through Environment), rain streaks around the camera, lightning in storms,
- * and gameplay effects (crops, wet, fog stealth, lightning damage, boat speed).
+ * and gameplay effects (crops, wet, fog stealth, lightning damage, boat speed, cold).
  */
 export class WeatherSystem {
-  kind: WeatherKind = 'clear';
-  /** seconds until the next change */
-  timer = 150;
+  readonly islands: Record<WeatherIsland, IslandWeather> = {
+    home: { kind: 'clear', timer: 150 },
+    ember: { kind: 'clear', timer: 210 },
+    frost: { kind: 'cloudy', timer: 120 },
+    coral: { kind: 'clear', timer: 180 },
+  };
   overcast = 0;
   rain = 0;
   fog = 0;
@@ -86,6 +130,7 @@ export class WeatherSystem {
   private boltT = 0;
   /** streak length: long rain lines, short ash flakes */
   private dropLen = 0.7;
+  private lastLocal: WeatherIsland | null = null;
 
   constructor(private game: Game) {
     this.rainPos = new Float32Array(RAIN_COUNT * 6);
@@ -102,35 +147,68 @@ export class WeatherSystem {
     game.scene.add(this.bolt);
   }
 
+  /** Which island's weather the player sees: the island underfoot, or the nearest one at sea. */
+  get local(): WeatherIsland {
+    const p = this.game.player?.body.pos;
+    if (!p) return 'home';
+    const T = this.game.terrain;
+    const id = T.islandId(p.x, p.z);
+    if (id) return id;
+    let best: WeatherIsland = 'home';
+    let bd = Infinity;
+    for (const isl of T.islands) {
+      const d = Math.hypot(p.x - isl.cx, p.z - isl.cz) - isl.half;
+      if (d < bd) {
+        bd = d;
+        best = isl.style as WeatherIsland;
+      }
+    }
+    return best;
+  }
+
+  /** The weather where the player is. */
+  get kind(): WeatherKind {
+    return this.islands[this.local].kind;
+  }
+
+  /** Seconds until the local weather changes. */
+  get timer(): number {
+    return this.islands[this.local].timer;
+  }
+
+  kindAt(island: WeatherIsland): WeatherKind {
+    return this.islands[island].kind;
+  }
+
   get raining(): boolean {
     return this.kind === 'rain' || this.kind === 'storm';
   }
 
-  /** Which island's version of the weather the player sees. */
-  get local(): 'home' | 'ember' | 'frost' {
-    const p = this.game.player?.body.pos;
-    const id = p ? this.game.terrain.islandId(p.x, p.z) : null;
-    return id === 'ember' || id === 'frost' ? id : 'home';
+  /** Rain over the home island (villagers go indoors, fields get watered). */
+  get homeRaining(): boolean {
+    const k = this.islands.home.kind;
+    return k === 'rain' || k === 'storm';
   }
 
-  /** How much harder the cold bites (frost isle). */
+  /** How much harder the cold bites (the frost isle's own weather). */
   get coldMult(): number {
-    return this.kind === 'storm' ? 2.6 : this.kind === 'rain' ? 1.4 : 1;
+    const k = this.islands.frost.kind;
+    return k === 'storm' ? 2.6 : k === 'rain' ? 1.4 : 1;
   }
 
-  /** Rain that actually soaks you (ash on the ember isle does not). */
+  /** Rain that actually soaks you (ash on the ember isle and snow on the frost isle do not). */
   get wetNow(): boolean {
-    return this.raining && this.local === 'home';
+    const l = this.local;
+    return this.raining && (l === 'home' || l === 'coral');
   }
 
   info() {
-    const l = this.local;
-    return (l === 'ember' ? WEATHER_INFO_EMBER : l === 'frost' ? WEATHER_INFO_FROST : WEATHER_INFO)[this.kind];
+    return INFO_BY_ISLAND[this.local][this.kind];
   }
 
-  /** Crop growth multiplier (rain waters the fields). */
+  /** Crop growth multiplier (rain waters the fields at home). */
   get growthMult(): number {
-    return this.raining ? 1.5 : 1;
+    return this.homeRaining ? 1.5 : 1;
   }
 
   /** Enemy aggro range multiplier (fog hides you). */
@@ -144,37 +222,50 @@ export class WeatherSystem {
   }
 
   serialize() {
-    return { kind: this.kind, timer: Math.round(this.timer) };
+    const islands = {} as Record<WeatherIsland, IslandWeather>;
+    for (const k of WEATHER_ISLANDS) islands[k] = { kind: this.islands[k].kind, timer: Math.round(this.islands[k].timer) };
+    // kind / timer kept for older builds (the home island)
+    return { kind: islands.home.kind, timer: islands.home.timer, islands };
   }
 
-  load(w: { kind?: WeatherKind; timer?: number } | undefined) {
-    this.kind = w?.kind && TARGET[w.kind] ? w.kind : 'clear';
-    this.timer = w?.timer ?? 150;
+  load(w: { kind?: WeatherKind; timer?: number; islands?: Partial<Record<WeatherIsland, IslandWeather>> } | undefined) {
+    const valid = (k: WeatherKind | undefined): WeatherKind => (k && TARGET[k] ? k : 'clear');
+    const old = { kind: valid(w?.kind), timer: w?.timer ?? 150 };
+    WEATHER_ISLANDS.forEach((k, i) => {
+      const saved = w?.islands?.[k];
+      // saves from before per-island weather: every island starts from the old weather, staggered so they drift apart
+      this.islands[k] = saved ? { kind: valid(saved.kind), timer: saved.timer ?? 150 } : { kind: old.kind, timer: old.timer + i * 45 };
+    });
     const t = TARGET[this.kind];
     this.overcast = t.overcast;
     this.rain = t.rain;
     this.fog = t.fog;
+    this.lastLocal = null;
     for (const s of this.strikes) this.game.scene.remove(s.ring);
     this.strikes = [];
   }
 
-  /** Force a weather (debug / tests). */
-  set(kind: WeatherKind, duration = 240) {
-    if (kind !== this.kind) this.announce(kind);
-    this.kind = kind;
-    this.timer = duration;
-  }
-
-  private announce(kind: WeatherKind) {
+  /** Force a weather (debug / tests): on one island, or everywhere. */
+  set(kind: WeatherKind, duration = 240, island?: WeatherIsland) {
     const l = this.local;
-    const info = (l === 'ember' ? WEATHER_INFO_EMBER : l === 'frost' ? WEATHER_INFO_FROST : WEATHER_INFO)[kind];
-    if (kind === 'clear' || kind === 'cloudy') this.game.events.emit('notify', { text: `날씨: ${info.icon} ${info.name}`, kind: 'info' });
-    else this.game.events.emit('notify', { text: `날씨: ${info.icon} ${info.name} — ${info.desc}`, kind: 'info' });
+    for (const k of island ? [island] : WEATHER_ISLANDS) {
+      if (k === l && kind !== this.islands[k].kind) this.announce(kind, k);
+      this.islands[k].kind = kind;
+      this.islands[k].timer = duration;
+    }
   }
 
-  private pickNext(): WeatherKind {
+  private announce(kind: WeatherKind, island: WeatherIsland, arrival = false) {
+    const info = INFO_BY_ISLAND[island][kind];
+    const where = arrival ? `${ISLAND_NAME[island]}의 날씨: ` : '날씨: ';
+    if (kind === 'clear' || kind === 'cloudy') this.game.events.emit('notify', { text: `${where}${info.icon} ${info.name}`, kind: 'info' });
+    else this.game.events.emit('notify', { text: `${where}${info.icon} ${info.name} — ${info.desc}`, kind: 'info' });
+  }
+
+  private pickNext(island: WeatherIsland): WeatherKind {
     const h = this.game.env.hours;
-    const opts = NEXT[this.kind].map(([k, w]) => [k, k === 'fog' && h > 4 && h < 9 ? w * 3 : w] as [WeatherKind, number]);
+    const bias = BIAS[island];
+    const opts = NEXT[this.islands[island].kind].map(([k, w]) => [k, w * (bias[k] ?? 1) * (k === 'fog' && h > 4 && h < 9 ? 3 : 1)] as [WeatherKind, number]);
     const total = opts.reduce((a, o) => a + o[1], 0);
     let r = Math.random() * total;
     for (const [k, w] of opts) {
@@ -199,13 +290,22 @@ export class WeatherSystem {
   update(dt: number) {
     const game = this.game;
     const indoorsWorld = game.inDungeon;
-    this.timer -= dt;
-    if (this.timer <= 0) {
-      const next = this.pickNext();
-      if (next !== this.kind) this.announce(next);
-      this.kind = next;
-      this.timer = 110 + Math.random() * 140;
+    const local = this.local;
+    for (const k of WEATHER_ISLANDS) {
+      const w = this.islands[k];
+      w.timer -= dt;
+      if (w.timer > 0) continue;
+      const next = this.pickNext(k);
+      if (next !== w.kind && k === local && !indoorsWorld) this.announce(next, k);
+      w.kind = next;
+      w.timer = (110 + Math.random() * 140) * (DURATION[k][next] ?? 1);
     }
+    // stepping onto another island: tell what the sky is doing there
+    if (this.lastLocal !== null && local !== this.lastLocal && !indoorsWorld && game.terrain.islandId(game.player.body.pos.x, game.player.body.pos.z)) {
+      const k = this.islands[local].kind;
+      if (k !== this.islands[this.lastLocal].kind) this.announce(k, local, true);
+    }
+    if (game.terrain.islandId(game.player.body.pos.x, game.player.body.pos.z) || this.lastLocal === null) this.lastLocal = local;
     // ease towards the target look
     const t = TARGET[this.kind];
     const k = Math.min(1, dt * 0.25);
@@ -214,8 +314,8 @@ export class WeatherSystem {
     this.fog += (t.fog - this.fog) * k;
     this.flash = Math.max(0, this.flash - dt * 3);
     const env = game.env;
-    const ember = this.local === 'ember';
-    const frost = this.local === 'frost';
+    const ember = local === 'ember';
+    const frost = local === 'frost';
     env.overcast = indoorsWorld ? 0 : this.overcast;
     env.ashTint = ember ? 1 : 0;
     env.frostTint = frost ? 1 : 0;
@@ -256,7 +356,7 @@ export class WeatherSystem {
     }
     game.audio.setRain(indoorsWorld || ember || frost ? 0 : this.rain);
 
-    // lightning
+    // lightning (eruptions on the ember isle; none in a blizzard)
     if (this.kind === 'storm' && !indoorsWorld && !frost) {
       this.strikeTimer -= dt;
       if (this.strikeTimer <= 0) {

@@ -218,6 +218,40 @@ export function clothTexture(base = '#c9b48a'): THREE.Texture {
   });
 }
 
+/** Black pirate flag with a skull and crossed bones. */
+export function pirateFlagTexture(): THREE.Texture {
+  return cached('pirateFlag', () => {
+    const size = 128;
+    const [c, g] = makeCanvas(size);
+    g.fillStyle = '#16141a';
+    g.fillRect(0, 0, size, size);
+    g.strokeStyle = '#e8e2d0';
+    g.lineWidth = 9;
+    g.lineCap = 'round';
+    for (const [a, b, cc, d] of [
+      [30, 92, 98, 116],
+      [98, 92, 30, 116],
+    ])
+      (g.beginPath(), g.moveTo(a, b), g.lineTo(cc, d), g.stroke());
+    g.fillStyle = '#e8e2d0';
+    g.beginPath();
+    g.arc(64, 54, 26, 0, Math.PI * 2);
+    g.fill();
+    g.fillRect(50, 70, 28, 16);
+    g.fillStyle = '#16141a';
+    g.beginPath();
+    g.arc(54, 54, 7, 0, Math.PI * 2);
+    g.arc(74, 54, 7, 0, Math.PI * 2);
+    g.fill();
+    g.fillRect(56, 78, 3, 8);
+    g.fillRect(63, 78, 3, 8);
+    g.fillRect(70, 78, 3, 8);
+    const t = finish(c);
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    return t;
+  });
+}
+
 /** Radial soft glow sprite texture (flames, wisps, pickups). */
 export function glowTexture(): THREE.Texture {
   return cached('glow', () => {

@@ -61,7 +61,24 @@ export class BoatSystem {
       m.receiveShadow = true;
     }
     this.group.add(hull, rimL, rimR, bench, mast, boom, this.sail, this.wake);
+    // the bow cannon (pirate sea), shown once mounted
+    const iron = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.45, metalness: 0.6 });
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 1.1, 8), iron);
+    barrel.rotation.x = Math.PI / 2 - 0.15;
+    barrel.position.set(0, 0.62, 1.55);
+    const mount = new THREE.Mesh(boxGeo(0.5, 0.25, 0.6, 1), dark);
+    mount.position.set(0, 0.42, 1.3);
+    this.cannon.add(barrel, mount);
+    this.cannon.visible = false;
+    this.group.add(this.cannon);
     game.scene.add(this.group);
+  }
+
+  private cannon = new THREE.Group();
+
+  /** Show the bow cannon if one is mounted. */
+  refreshCannon() {
+    this.cannon.visible = !!this.game.state.boatCannon;
   }
 
   get placed(): boolean {
@@ -75,6 +92,7 @@ export class BoatSystem {
     this.speed = 0;
     this.game.player.mounted = false;
     this.group.visible = !!b;
+    this.refreshCannon();
     if (b) {
       this.yaw = b.yaw;
       this.group.position.set(b.x, WORLD.waterLevel, b.z);

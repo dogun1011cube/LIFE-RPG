@@ -81,6 +81,13 @@ export const RECIPES: RecipeDef[] = [
   { id: 'r_warden_amulet', output: 'warden_amulet', qty: 1, inputs: [{ item: 'warden_core', qty: 1 }, { item: 'copper_ingot', qty: 4 }, { item: 'crystal', qty: 2 }], station: 'workbench', category: 'armor', unlock: [{ type: 'item', item: 'warden_core' }], xp: 120 },
   { id: 'r_skill_tome', output: 'skill_tome', qty: 1, inputs: [{ item: 'ancient_fragment', qty: 1 }, { item: 'gloom_essence', qty: 2 }, { item: 'bone', qty: 4 }], station: 'workbench', category: 'special', unlock: [{ type: 'lore', id: 'crypt_entrance' }], xp: 40 },
   { id: 'r_ancient_sigil', output: 'ancient_sigil', qty: 1, inputs: [{ item: 'crystal', qty: 2 }, { item: 'gloom_essence', qty: 3 }, { item: 'ancient_fragment', qty: 1 }, { item: 'stone', qty: 10 }], station: 'workbench', category: 'special', unlock: [{ type: 'lore', id: 'sunken_shrine' }], xp: 60 },
+  // ── 산호 섬 · 해적의 바다
+  { id: 'r_treasure_map', output: 'treasure_map', qty: 1, inputs: [{ item: 'map_fragment', qty: 3 }], station: null, category: 'special', unlock: [{ type: 'item', item: 'map_fragment' }], xp: 20 },
+  { id: 'r_shovel', output: 'shovel', qty: 1, inputs: [{ item: 'iron_ingot', qty: 2 }, { item: 'wood', qty: 3 }], station: 'workbench', category: 'tools', unlock: [{ type: 'item', item: 'map_fragment' }], xp: 15 },
+  { id: 'r_gunpowder', output: 'gunpowder', qty: 2, inputs: [{ item: 'charcoal', qty: 2 }, { item: 'ember_fruit', qty: 1 }], station: 'workbench', category: 'materials', unlock: [{ type: 'lore', id: 'coral_landing' }], xp: 4 },
+  { id: 'r_cannonball', output: 'cannonball', qty: 4, inputs: [{ item: 'iron_ingot', qty: 1 }, { item: 'gunpowder', qty: 1 }], station: 'furnace', category: 'materials', unlock: [{ type: 'lore', id: 'coral_landing' }], xp: 4 },
+  { id: 'r_ship_cannon', output: 'ship_cannon', qty: 1, inputs: [{ item: 'iron_ingot', qty: 8 }, { item: 'wood', qty: 10 }, { item: 'gunpowder', qty: 4 }], station: 'workbench', category: 'special', unlock: [{ type: 'lore', id: 'coral_landing' }], xp: 80 },
+  { id: 'r_pearl_necklace', output: 'pearl_necklace', qty: 1, inputs: [{ item: 'pearl', qty: 4 }, { item: 'coral', qty: 4 }, { item: 'silver_ingot', qty: 2 }], station: 'workbench', category: 'armor', unlock: [{ type: 'item', item: 'pearl' }], xp: 90 },
 ];
 
 export const RECIPE_BY_ID: Record<string, RecipeDef> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));

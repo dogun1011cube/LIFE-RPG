@@ -208,6 +208,26 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, game: Game, cx: numb
     ctx.fill();
     if (opts.labels) ctx.fillText('해풍 상단', x, y - 8 * s);
   }
+  // pirate ships: always within 90 m, everywhere near the coral isle once the lighthouse burns
+  const lit = (st.counters['lighthouse:lit'] ?? 0) > 0;
+  const me = game.player.body.pos;
+  for (const ps of game.pirateShips.ships) {
+    if (ps.sinking > 0) continue;
+    if (!lit && Math.hypot(ps.x - me.x, ps.z - me.z) > 90) continue;
+    const x = toX(ps.x);
+    const y = toY(ps.z);
+    ctx.fillStyle = '#1a1416';
+    ctx.strokeStyle = '#ff5a3a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 5 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    if (opts.labels) {
+      ctx.fillStyle = '#ff8a6a';
+      ctx.fillText('해적선', x, y - 9 * s);
+    }
+  }
 
   // Enemies
   if (opts.enemies) {

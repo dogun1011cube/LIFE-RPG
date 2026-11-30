@@ -576,6 +576,287 @@ function keeper(pal = { robe: 0x2a1a3a, robeDark: 0x1a1024, glow: 0xb06aff, glow
   };
 }
 
+/** A pirate: a person in a shirt and breeches; cutlass, musket, or the captain's long red coat and tricorn. */
+function pirate(variant: 'cutlass' | 'gunner' | 'captain'): EnemyRig {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const captain = variant === 'captain';
+  const skin = mat(captain ? 0xc89070 : variant === 'gunner' ? 0x8a5a3a : 0xd8a07a, 0.8);
+  const shirt = mat(captain ? 0xe8e0cc : variant === 'gunner' ? 0x5a6a8a : 0xe8dcc0, 0.9);
+  const stripe = mat(0xa82a2a, 0.9);
+  const pants = mat(variant === 'gunner' ? 0x3a3428 : 0x4a3a2a, 0.9);
+  const boot = mat(0x2a1e16, 0.7);
+  const coat = mat(0x8a1a1a, 0.75);
+  const gold = mat(0xe8c060, 0.4, { metalness: 0.6 });
+  const steel = mat(0xc8ccd4, 0.3, { metalness: 0.8 });
+  const wood = mat(0x6a4a2a, 0.8);
+  const beardMat = mat(captain ? 0xb83a1a : 0x4a3424, 0.95);
+  const cyl = (r: number, h: number, m: THREE.Material) => new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, h, 8), m);
+  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.2, 0.22), pants);
+  pelvis.position.y = 0.95;
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.56, 0.26), shirt);
+  torso.position.y = 1.32;
+  body.add(pelvis, torso);
+  if (!captain) {
+    for (let i = 0; i < 3; i++) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.05, 0.27), stripe);
+      st.position.y = 1.16 + i * 0.16;
+      body.add(st);
+    }
+  }
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.28), boot);
+  belt.position.y = 1.06;
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.02), gold);
+  buckle.position.set(0, 1.06, 0.15);
+  body.add(belt, buckle);
+  if (captain) {
+    // long coat with gold trim
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.38, 0.7, 10, 1, true), coat);
+    tail.material.side = THREE.DoubleSide;
+    tail.position.y = 0.8;
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.6, 0.3), coat);
+    chest.position.y = 1.33;
+    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.02), shirt);
+    lapel.position.set(0, 1.35, 0.16);
+    body.add(tail, chest, lapel);
+    for (const x of [-0.27, 0.27]) {
+      const ep = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.18), gold);
+      ep.position.set(x, 1.62, 0);
+      body.add(ep);
+    }
+  }
+  const head = new THREE.Group();
+  head.position.y = 1.76;
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), skin);
+  skull.scale.set(1, 1.1, 1);
+  head.add(skull);
+  const beard = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), beardMat);
+  beard.scale.set(1, captain ? 1.3 : 0.8, 0.7);
+  beard.position.set(0, -0.1, 0.07);
+  head.add(beard);
+  const eyeMat = mat(0x111111, 0.3);
+  for (const x of [0.05, -0.05]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), eyeMat);
+    e.position.set(x, 0.03, 0.14);
+    head.add(e);
+  }
+  if (variant === 'cutlass' || captain) {
+    // an eyepatch for the cutlass crew and the captain
+    const patch = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.02), eyeMat);
+    patch.position.set(0.05, 0.03, 0.148);
+    head.add(patch);
+  }
+  if (captain) {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 3), mat(0x1a1416, 0.8));
+    brim.position.y = 0.13;
+    brim.rotation.y = Math.PI;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.16, 10), mat(0x1a1416, 0.8));
+    crown.position.y = 0.22;
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.012, 4, 12), gold);
+    trim.rotation.x = Math.PI / 2;
+    trim.position.y = 0.15;
+    head.add(brim, crown, trim);
+  } else {
+    const band = new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), variant === 'gunner' ? mat(0x2a4a8a, 0.9) : stripe);
+    band.position.y = 0.02;
+    const knot = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 4), band.material);
+    knot.position.set(0, 0.05, -0.17);
+    knot.rotation.x = -1.2;
+    head.add(band, knot);
+  }
+  body.add(head);
+  const arms: THREE.Group[] = [];
+  for (const x of [0.28, -0.28]) {
+    const arm = new THREE.Group();
+    arm.position.set(x, 1.55, 0);
+    arm.rotation.order = 'YXZ';
+    const up = cyl(0.06, 0.32, captain ? coat : shirt);
+    up.position.y = -0.16;
+    const fore = cyl(0.05, 0.28, captain ? coat : skin);
+    fore.position.y = -0.46;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), skin);
+    hand.position.y = -0.62;
+    arm.add(up, fore, hand);
+    body.add(arm);
+    arms.push(arm);
+  }
+  const legs: THREE.Group[] = [];
+  for (const x of [0.11, -0.11]) {
+    const leg = new THREE.Group();
+    leg.position.set(x, 0.9, 0);
+    const th = cyl(0.075, 0.42, pants);
+    th.position.y = -0.22;
+    const sh = cyl(0.07, 0.32, boot);
+    sh.position.y = -0.62;
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.22), boot);
+    foot.position.set(0, -0.84, 0.04);
+    leg.add(th, sh, foot);
+    body.add(leg);
+    legs.push(leg);
+  }
+  const gunner = variant === 'gunner';
+  if (gunner) {
+    const musket = new THREE.Group();
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.5), wood);
+    stock.position.z = 0.1;
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.0, 6), steel);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.03, 0.75);
+    musket.add(stock, barrel);
+    musket.position.set(0, -0.62, 0.1);
+    musket.rotation.x = Math.PI / 2;
+    arms[0].add(musket);
+  } else {
+    // curved cutlass
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.7, 0.012), steel);
+    blade.position.set(0, -0.62, 0.42);
+    blade.rotation.set(Math.PI / 2, 0, 0.15);
+    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 4, 8, Math.PI), gold);
+    guard.position.set(0, -0.62, 0.08);
+    arms[1].add(blade, guard);
+    if (captain) {
+      const pistol = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.32), wood);
+      pistol.position.set(0, -0.64, 0.12);
+      arms[0].add(pistol);
+    }
+  }
+  shadow(root);
+  let phase = 0;
+  return {
+    root,
+    mats: [shirt, pants, skin, coat],
+    animate(a, dt) {
+      if (a.speed > 0.2) phase += dt * (3 + a.speed * 1.5);
+      const s = Math.sin(phase);
+      const amp = Math.min(1, a.speed / 3.5) * 0.7;
+      let lx = -s * amp * 0.6;
+      let rx = s * amp * 0.6;
+      let ry = 0;
+      legs[0].rotation.x = s * amp;
+      legs[1].rotation.x = -s * amp;
+      body.rotation.x = 0;
+      body.position.y = 0;
+      body.scale.y = 1;
+      head.rotation.z = Math.sin(a.time * 1.6) * 0.04;
+      if (gunner) {
+        // carries the musket at the hip, shoulders it to fire
+        lx = -0.5;
+        rx = -0.6;
+      }
+      if (a.state === 'windup') {
+        const p = Math.min(1, a.progress * 1.3);
+        if (gunner || (captain && a.attackKind === 'ranged') || a.attackKind === 'burst') {
+          lx = -1.55;
+          rx = -1.45;
+          ry = 0.3 * p;
+        } else {
+          rx = -2.5 * p;
+          lx = -0.6;
+        }
+      } else if (a.state === 'attack') {
+        if (gunner || (captain && (a.attackKind === 'ranged' || a.attackKind === 'burst'))) {
+          lx = -1.6;
+          rx = -1.3;
+        } else {
+          rx = 0.6;
+          body.rotation.x = 0.18;
+        }
+      } else if (a.state === 'dead') {
+        const k = Math.min(1, a.stateTime * 2);
+        body.position.y = -0.55 * k;
+        body.rotation.x = -1.3 * k;
+      }
+      arms[0].rotation.set(lx, 0, 0.08);
+      arms[1].rotation.set(rx, ry, -0.08);
+    },
+  };
+}
+
+/** A giant crab: a wide shell on six legs, two big claws, eyes on stalks. Scuttles sideways. */
+function crab(): EnemyRig {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const shellMat = mat(0xd8582a, 0.5);
+  const under = mat(0xf0c8a0, 0.7);
+  const eyeMat = mat(0x111111, 0.2);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 10), shellMat);
+  shell.scale.set(1.3, 0.55, 1);
+  shell.position.y = 0.55;
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.58, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), under);
+  belly.scale.set(1.25, 0.35, 0.95);
+  belly.position.y = 0.52;
+  body.add(shell, belly);
+  for (const x of [0.16, -0.16]) {
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.22, 5), shellMat);
+    stalk.position.set(x, 0.86, 0.42);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), eyeMat);
+    eye.position.set(x, 0.98, 0.43);
+    body.add(stalk, eye);
+  }
+  const legs: THREE.Group[] = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.6, 0.5, -0.25 + i * 0.25);
+      const up = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.5, 5), shellMat);
+      up.rotation.z = side * -1.0;
+      up.position.set(side * 0.2, 0.05, 0);
+      const low = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.55, 5), shellMat);
+      low.rotation.z = side * 0.35;
+      low.position.set(side * 0.47, -0.22, 0);
+      leg.add(up, low);
+      body.add(leg);
+      legs.push(leg);
+    }
+  }
+  const claws: THREE.Group[] = [];
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.5, 0.6, 0.45);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.45, 6), shellMat);
+    fore.rotation.x = Math.PI / 2;
+    fore.position.z = 0.2;
+    const pincer = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), shellMat);
+    pincer.scale.set(0.8, 0.7, 1.3);
+    pincer.position.z = 0.55;
+    const finger = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 5), shellMat);
+    finger.rotation.x = Math.PI / 2;
+    finger.position.set(0, 0.08, 0.8);
+    arm.add(fore, pincer, finger);
+    body.add(arm);
+    claws.push(arm);
+  }
+  shadow(root);
+  let phase = 0;
+  return {
+    root,
+    mats: [shellMat, under],
+    animate(a, dt) {
+      if (a.speed > 0.2) phase += dt * (8 + a.speed * 3);
+      legs.forEach((l, i) => (l.rotation.x = Math.sin(phase + i * 1.3) * 0.35 * Math.min(1, a.speed / 2)));
+      body.position.y = Math.abs(Math.sin(phase)) * 0.03;
+      body.rotation.z = 0;
+      let open = 0.2 + Math.sin(a.time * 3) * 0.1;
+      let lift = 0;
+      if (a.state === 'windup') {
+        lift = -0.9 * Math.min(1, a.progress * 1.4);
+        open = 0.6;
+      } else if (a.state === 'attack') {
+        lift = 0.3;
+        open = 0;
+      } else if (a.state === 'dead') {
+        const k = Math.min(1, a.stateTime * 2);
+        body.rotation.z = Math.PI * 0.9 * k;
+        body.position.y = 0.4 * k;
+      }
+      claws[0].rotation.set(lift, open, 0);
+      claws[1].rotation.set(lift, -open, 0);
+    },
+  };
+}
+
 export function buildEnemyRig(model: EnemyModel, scale: number): EnemyRig {
   let rig: EnemyRig;
   switch (model) {
@@ -642,6 +923,19 @@ export function buildEnemyRig(model: EnemyModel, scale: number): EnemyRig {
     case 'sentinel':
       rig = golem({ color: 0x2e2838, eye: 0xc08aff, horns: true, rune: 0x9a5aff, glow: 0x2a1048 });
       rig.root.scale.setScalar(1.45);
+      break;
+    case 'crab':
+      rig = crab();
+      break;
+    case 'pirate':
+      rig = pirate('cutlass');
+      break;
+    case 'gunner':
+      rig = pirate('gunner');
+      break;
+    case 'captain':
+      rig = pirate('captain');
+      rig.root.scale.setScalar(1.15);
       break;
     case 'titan':
       rig = golem({ color: 0x5a4238, eye: 0xffaa3a, horns: true, rune: 0xff4a0a, glow: 0x8a2a08 });

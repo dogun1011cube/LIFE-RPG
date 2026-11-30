@@ -3,12 +3,14 @@ import { LOCATIONS, type LocationDef } from '../data/locations';
 import { mulberry32 } from '../core/Random';
 import type { Terrain } from './Terrain';
 import type { CollisionWorld, BoxCollider } from './Colliders';
-import { boxGeo, woodTexture, clothTexture, glowTexture } from './textures';
+import { boxGeo, woodTexture, clothTexture, glowTexture, pirateFlagTexture } from './textures';
 import { createCampfire, createChest, createFlame, ruinStoneMaterial, type Flame } from './props';
 import { BRAZIERS, LAVA_POOLS } from '../data/ember';
 import { FROZEN_LAKE, VOLCANO } from './Terrain';
+import { COVE, LIGHTHOUSE, MOORED_SHIP } from '../data/pirates';
+import { buildPirateShip } from '../entities/ShipModels';
 
-export type LandmarkInteractKind = 'lore' | 'chest' | 'altar' | 'station' | 'dungeon' | 'brazier' | 'seal' | 'fish';
+export type LandmarkInteractKind = 'lore' | 'chest' | 'altar' | 'station' | 'dungeon' | 'brazier' | 'seal' | 'fish' | 'lamp';
 
 export interface LandmarkInteractable {
   id: string;
@@ -46,6 +48,9 @@ export class Landmarks {
   private sealMat: THREE.MeshStandardMaterial | null = null;
   private smoke: THREE.Sprite[] = [];
   private lavaMats: THREE.MeshStandardMaterial[] = [];
+  /** 산호 섬: the lighthouse lamp and Red Beard's moored ship */
+  private lamp: { flame: Flame; light: LightSource; glass: THREE.MeshStandardMaterial; beam: THREE.Mesh } | null = null;
+  private moored: THREE.Group | null = null;
 
   constructor(
     private terrain: Terrain,
@@ -491,15 +496,25 @@ export class Landmarks {
         this.lights.push({ pos: new THREE.Vector3(cx, base + 1, cz), color: 0xff8a3a, intensity: 18, distance: 16 });
         this.safeZones.push({ x: cx, z: cz, r: 26 });
         this.interactables.push({ id: 'landing_fire', kind: 'station', locationId: loc.id, pos: new THREE.Vector3(cx, base + 0.5, cz), radius: 2.4, label: '요리하기: 모닥불' });
-        // a wrecked jetty reaching into the sea (to the north)
+        // a wrecked jetty reaching into the sea (north unless the location says otherwise)
+        const f = loc.facing ?? 0;
+        const fx = Math.sin(f);
+        const fz = -Math.cos(f);
         for (let i = 0; i < 7; i++) {
-          const z = cz - 6 - i * 1.4;
+          const along = 6 + i * 1.4;
+          const px = cx + fx * along + (i % 2) * 0.3 * -fz;
+          const pz = cz + fz * along + (i % 2) * 0.3 * fx;
           const plank = new THREE.Mesh(boxGeo(2.2, 0.12, 1.1, 2), this.wood);
-          plank.position.set(cx + (i % 2) * 0.3, Math.max(this.y(cx, z), 0) + 0.35 - i * 0.04, z);
-          plank.rotation.set(0, (rng() - 0.5) * 0.25, (rng() - 0.5) * 0.15);
+          plank.position.set(px, Math.max(this.y(px, pz), 0) + 0.35 - i * 0.04, pz);
+          plank.rotation.set(0, -f + (rng() - 0.5) * 0.25, (rng() - 0.5) * 0.15);
           plank.castShadow = true;
           this.group.add(plank);
-          if (i % 2 === 0) for (const x of [-1, 1]) this.cylinder(0.12, 2.2, cx + x, Math.min(this.y(cx + x, z), 0) - 1.4, z, this.wood, false, 6);
+          if (i % 2 === 0)
+            for (const side of [-1, 1]) {
+              const sx = px - fz * side;
+              const sz = pz + fx * side;
+              this.cylinder(0.12, 2.2, sx, Math.min(this.y(sx, sz), 0) - 1.4, sz, this.wood, false, 6);
+            }
         }
         // signpost (lore) and supplies
         this.tablet(loc, cx + 3.5, cz + 2.5, 2.6);
@@ -612,6 +627,154 @@ export class Landmarks {
         }
         break;
       }
+      case 'lighthouse': {
+        // a striped stone tower on the cape; its lamp can be relit
+        const white = new THREE.MeshStandardMaterial({ color: 0xe8e2d4, roughness: 0.85 });
+        const red = new THREE.MeshStandardMaterial({ color: 0xa83a2a, roughness: 0.8 });
+        this.cylinder(3.4, 1.2, cx, base - 0.4, cz, this.darkStone, true, 12);
+        let y = base + 0.8;
+        for (let k = 0; k < 5; k++) {
+          const r0 = 2.5 - k * 0.2;
+          const seg = new THREE.Mesh(new THREE.CylinderGeometry(r0 - 0.2, r0, 2.6, 14), k % 2 ? red : white);
+          seg.position.set(cx, y + 1.3, cz);
+          seg.castShadow = true;
+          seg.receiveShadow = true;
+          this.group.add(seg);
+          y += 2.6;
+        }
+        this.colliders.add({ kind: 'circle', x: cx, z: cz, r: 2.5, minY: base - 1, maxY: y, owner: 'landmark' });
+        const gallery = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.25, 14), this.darkStone);
+        gallery.position.set(cx, y + 0.1, cz);
+        this.group.add(gallery);
+        const glass = new THREE.MeshStandardMaterial({ color: 0xcfe8f0, roughness: 0.1, transparent: true, opacity: 0.55, emissive: 0xffc870, emissiveIntensity: 0 });
+        const room = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.2, 12, 1, true), glass);
+        room.position.set(cx, y + 1.3, cz);
+        this.group.add(room);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.6, 12), red);
+        cap.position.set(cx, y + 3.2, cz);
+        cap.castShadow = true;
+        this.group.add(cap);
+        const flame = createFlame(1.4);
+        flame.group.position.set(cx, y + 0.5, cz);
+        flame.group.visible = false;
+        this.group.add(flame.group);
+        this.flames.push(flame);
+        const light: LightSource = { pos: new THREE.Vector3(cx, y + 1.4, cz), color: 0xffc070, intensity: 0, distance: 70 };
+        this.lights.push(light);
+        // a slowly turning beam (only while lit)
+        const beam = new THREE.Mesh(
+          new THREE.ConeGeometry(3.5, 40, 16, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+        );
+        beam.geometry.translate(0, -20, 0);
+        beam.geometry.rotateZ(Math.PI / 2);
+        beam.position.set(cx, y + 1.4, cz);
+        beam.visible = false;
+        this.group.add(beam);
+        this.lamp = { flame, light, glass, beam };
+        // the door, facing inland (south)
+        const door = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2), new THREE.MeshBasicMaterial({ color: 0x1a120c }));
+        door.position.set(cx, base + 1.8, cz + 2.52);
+        this.group.add(door);
+        this.interactables.push({ id: 'lighthouse_lamp', kind: 'lamp', locationId: loc.id, pos: new THREE.Vector3(cx, base + 1.5, cz + 3), radius: 2.6, label: `등대에 불 밝히기 (숯 ${LIGHTHOUSE.cost})` });
+        for (let i = 0; i < 5; i++) {
+          const a = rng() * Math.PI * 2;
+          this.box(0.6 + rng() * 0.6, 0.4 + rng() * 0.4, 0.5 + rng() * 0.5, cx + Math.cos(a) * 5, this.y(cx + Math.cos(a) * 5, cz + Math.sin(a) * 5) - 0.1, cz + Math.sin(a) * 5, this.darkStone, rng() * 3, false);
+        }
+        this.tablet(loc, cx + 3.5, cz + 5, 0.5);
+        break;
+      }
+      case 'cove': {
+        // Red Beard's palisade camp: stakes around, a gate towards the lagoon (north), tents, cannon, flag
+        const stake = new THREE.MeshStandardMaterial({ color: 0xffffff, map: woodTexture('#6a4a2a'), roughness: 0.9 });
+        const darkCloth = new THREE.MeshStandardMaterial({ color: 0x7a2a22, map: clothTexture('#7a2a22'), roughness: 0.95, side: THREE.DoubleSide });
+        const tanCloth = new THREE.MeshStandardMaterial({ color: 0xa89070, map: clothTexture('#a89070'), roughness: 0.95, side: THREE.DoubleSide });
+        const iron = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.45, metalness: 0.6 });
+        const R = COVE.r;
+        const n = Math.round((Math.PI * 2 * R) / 1.0);
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          // gate gap facing north (-z)
+          if (Math.abs(Math.atan2(Math.cos(a), -Math.sin(a))) < 0.2) continue;
+          const x = cx + Math.cos(a) * R;
+          const z = cz + Math.sin(a) * R;
+          const h = 2.6 + rng() * 0.6;
+          const y = this.y(x, z);
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, h, 6), stake);
+          post.position.set(x, y + h / 2 - 0.2, z);
+          post.rotation.set((rng() - 0.5) * 0.08, 0, (rng() - 0.5) * 0.08);
+          post.castShadow = true;
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.45, 6), stake);
+          tip.position.set(x, y + h - 0.0, z);
+          this.group.add(post, tip);
+          this.colliders.add({ kind: 'circle', x, z, r: 0.42, minY: y - 1, maxY: y + h, owner: 'landmark' });
+        }
+        // gate posts with a skull sign
+        for (const sx of [-2.6, 2.6]) this.cylinder(0.26, 4, cx + sx, base - 0.3, cz - R, stake, true, 7);
+        this.box(6, 0.35, 0.35, cx, base + 3.4, cz - R, stake, 0, false);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.MeshStandardMaterial({ map: pirateFlagTexture(), roughness: 0.9, side: THREE.DoubleSide }));
+        sign.position.set(cx, base + 2.9, cz - R - 0.2);
+        this.group.add(sign);
+        // tents: two crew tents and the captain's big one at the back
+        for (const [ox, oz, ry, sc, mat] of [
+          [-8, 3, 0.3, 1, tanCloth],
+          [8, -1, -0.4, 1, tanCloth],
+          [0, 10, 0, 1.6, darkCloth],
+        ] as const) {
+          const tx = cx + ox;
+          const tz = cz + oz;
+          const ty = this.y(tx, tz);
+          const tent = new THREE.Mesh(new THREE.CylinderGeometry(1.5 * sc, 1.5 * sc, 3 * sc, 3, 1, true), mat);
+          tent.rotation.z = Math.PI / 2;
+          tent.rotation.y = ry;
+          tent.position.set(tx, ty + 0.75 * sc, tz);
+          tent.castShadow = true;
+          this.group.add(tent);
+          this.colliders.add({ kind: 'box', minX: tx - 1.4 * sc, maxX: tx + 1.4 * sc, minZ: tz - 1.3 * sc, maxZ: tz + 1.3 * sc, minY: ty - 1, maxY: ty + 2 * sc, owner: 'landmark' });
+        }
+        // campfire (not a safe place!)
+        const { group, flame } = createCampfire();
+        group.position.set(cx, base, cz - 3);
+        this.group.add(group);
+        this.flames.push(flame);
+        this.colliders.add({ kind: 'circle', x: cx, z: cz - 3, r: 0.6, minY: base - 1, maxY: base + 0.4, owner: 'landmark' });
+        this.lights.push({ pos: new THREE.Vector3(cx, base + 1, cz - 3), color: 0xff8a3a, intensity: 18, distance: 16 });
+        // barrels and crates
+        for (let i = 0; i < 9; i++) {
+          const a = rng() * Math.PI * 2;
+          const r = 5 + rng() * 7;
+          const x = cx + Math.cos(a) * r;
+          const z = cz + Math.sin(a) * r;
+          if (Math.abs(x - cx) < 3 && z < cz) continue; // keep the path from the gate clear
+          if (i % 2) this.cylinder(0.42, 1, x, this.y(x, z) - 0.05, z, stake, true, 9);
+          else this.box(0.85, 0.85, 0.85, x, this.y(x, z) - 0.05, z, this.wood, rng() * 2);
+        }
+        // a cannon at the gate, aimed at the lagoon
+        const carriage = this.box(1.1, 0.5, 1.6, cx + 5, base - 0.05, cz - R + 2.5, this.wood, 0);
+        void carriage;
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 2, 10), iron);
+        barrel.rotation.x = Math.PI / 2 - 0.12;
+        barrel.position.set(cx + 5, base + 0.75, cz - R + 2.2);
+        barrel.castShadow = true;
+        this.group.add(barrel);
+        // the flag
+        this.cylinder(0.1, 8, cx - 3, base - 0.2, cz + 7, stake, true, 6);
+        const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.5), new THREE.MeshStandardMaterial({ map: pirateFlagTexture(), roughness: 0.9, side: THREE.DoubleSide }));
+        flag.position.set(cx - 1.9, base + 7, cz + 7);
+        flag.name = 'pirateFlag';
+        this.group.add(flag);
+        // the captain's chest beside his tent (locked until he falls)
+        this.chest(loc, cx + 3.5, cz + 9, Math.PI);
+        this.tablet(loc, cx - 5, cz - R - 3, Math.PI);
+        // Red Beard's ship, moored in the lagoon
+        const ship = buildPirateShip();
+        ship.group.position.set(MOORED_SHIP.x, -0.15, MOORED_SHIP.z);
+        ship.group.rotation.y = MOORED_SHIP.yaw;
+        this.group.add(ship.group);
+        this.moored = ship.group;
+        this.colliders.add({ kind: 'circle', x: MOORED_SHIP.x, z: MOORED_SHIP.z, r: 2.6, minY: -3, maxY: 3, owner: 'landmark' });
+        break;
+      }
       case 'wreck': {
         const rot = 0.6;
         const g = new THREE.Group();
@@ -671,6 +834,22 @@ export class Landmarks {
     if (seal) seal.label = all ? '봉인 깨뜨리기 (용암 거신)' : '봉인 살펴보기';
   }
 
+  /** Light / douse the lighthouse lamp (state lives in the save's counters). */
+  setLampLit(lit: boolean) {
+    const l = this.lamp;
+    if (!l) return;
+    l.flame.group.visible = lit;
+    l.light.intensity = lit ? 40 : 0;
+    l.glass.emissiveIntensity = lit ? 1.6 : 0;
+    l.beam.visible = lit;
+    const it = this.interactables.find((x) => x.id === 'lighthouse_lamp');
+    if (it) it.label = lit ? '타오르는 등대' : `등대에 불 밝히기 (숯 ${LIGHTHOUSE.cost})`;
+  }
+
+  get lampLit(): boolean {
+    return !!this.lamp?.beam.visible;
+  }
+
   braziersLit(): number {
     return this.brazierFx.filter((x) => x.lit).length;
   }
@@ -694,6 +873,11 @@ export class Landmarks {
       (sp.material as THREE.SpriteMaterial).opacity = 0.4 * (1 - k);
     }
     for (const p of this.pulses) p.mat.emissiveIntensity = p.base * (0.75 + 0.25 * Math.sin(this.time * p.speed));
+    if (this.lamp?.beam.visible) this.lamp.beam.rotation.y = this.time * 0.6;
+    if (this.moored) {
+      this.moored.position.y = -0.15 + Math.sin(this.time * 1.2) * 0.08;
+      this.moored.rotation.z = Math.sin(this.time * 0.9) * 0.025;
+    }
     const crystal = this.group.getObjectByName('shrineCrystal');
     if (crystal) {
       crystal.rotation.y += dt * 0.8;

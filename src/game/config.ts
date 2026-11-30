@@ -15,8 +15,11 @@ export const EMBER_ISLE = { cx: 60, cz: 980, size: 480, res: 192 };
 /** The third island: a frozen isle across the western sea. */
 export const FROST_ISLE = { cx: -650, cz: 750, size: 400, res: 160 };
 
+/** The fourth island: a tropical coral isle across the eastern sea, home of the pirates. */
+export const CORAL_ISLE = { cx: 640, cz: 370, size: 380, res: 152 };
+
 /**
- * Square area covered by the world map, fog of war and water depth: both islands and the sea between.
+ * Square area covered by the world map, fog of war and water depth: every island and the sea between.
  * Chosen so the old 128x128 fog-of-war cells (6.25 m) line up exactly with the new grid.
  */
 export const MAP_REGION = { cx: 0, cz: 425, size: 1700 };

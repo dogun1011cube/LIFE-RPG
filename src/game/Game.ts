@@ -47,6 +47,9 @@ import { WeatherSystem } from './world/Weather';
 import { BoatSystem } from './entities/Boat';
 import { TradeShipSystem, freshFaction } from './systems/TradeShip';
 import { SeaSerpentSystem } from './systems/SeaSerpent';
+import { LIGHTHOUSE } from './data/pirates';
+import { PirateCoveSystem } from './systems/Pirates';
+import { PirateShipSystem } from './systems/PirateShips';
 import { DefenseSystem } from './systems/Defense';
 import { NavGrid } from './systems/NavGrid';
 import { setWindowGlow } from './systems/BuildMeshes';
@@ -127,6 +130,8 @@ function freshState(seed: number): GameState {
     boat: null,
     boatSail: 0,
     faction: freshFaction(),
+    boatCannon: 0,
+    treasure: { active: null, dug: [] },
   };
 }
 
@@ -195,6 +200,8 @@ export class Game {
   boats!: BoatSystem;
   ship!: TradeShipSystem;
   serpents!: SeaSerpentSystem;
+  cove!: PirateCoveSystem;
+  pirateShips!: PirateShipSystem;
   private seaWarned = 0;
   private lavaWarned = 0;
   /** ice fishing in progress */
@@ -322,6 +329,8 @@ export class Game {
     this.boats = new BoatSystem(this);
     this.ship = new TradeShipSystem(this);
     this.serpents = new SeaSerpentSystem(this);
+    this.cove = new PirateCoveSystem(this);
+    this.pirateShips = new PirateShipSystem(this);
     this.scene.add(this.villagers.group);
     await this.step('지도를 그리는 중...', 0.9);
     this.mapImage = renderMapImage(this.terrain, 1024);
@@ -481,12 +490,15 @@ export class Game {
     this.boats.load();
     this.ship.reset();
     this.serpents.clear();
+    this.cove.clear();
+    this.pirateShips.clear();
     this.fishing = null;
     this.villagers.sync();
     this.discovery.reset();
     this.discovery.loadExplored(st.explored);
     for (const id of st.openedChests) this.landmarks.markChestOpened(id);
     for (const b of BRAZIERS) this.landmarks.setBrazierLit(b.id, (st.counters[`brazier:${b.id}`] ?? 0) > 0 && !(st.counters['boss:titan'] > 0));
+    this.landmarks.setLampLit((st.counters['lighthouse:lit'] ?? 0) > 0);
     const p = st.player;
     if (!Number.isFinite(p.y) || p.y < this.terrain.heightAt(p.x, p.z) - 2) p.y = this.terrain.heightAt(p.x, p.z);
     this.player.reset();
@@ -659,6 +671,8 @@ export class Game {
       if (canControl) this.handleGameplayInput(clickConsumed);
       this.boats.update(simDt, canControl && this.ui.panel === null);
       this.serpents.update(simDt);
+      this.cove.update();
+      this.pirateShips.update(simDt);
       this.player.update(simDt, canControl);
       this.updateInteraction();
       this.enemies.update(simDt);
@@ -789,6 +803,7 @@ export class Game {
     if (this.boats.onBoard) {
       // sailing: steering is read by the boat; only interaction, hotbar and zoom here
       if (i.wasPressed('KeyE') && this.ui.prompt) this.ui.prompt.run();
+      if (!clickConsumed && i.wasMousePressed(0) && this.state.boatCannon) this.pirateShips.fireCannon();
       for (let k = 1; k <= 4; k++) if (i.wasPressed(`Digit${k}`)) this.useHotbar(k - 1);
       if (i.wheel !== 0) this.cameraRig.zoom(i.wheel);
       return;
@@ -951,6 +966,11 @@ export class Game {
       }
     } else if (lm.kind === 'chest') {
       if (st.openedChests.includes(lm.id) || !loc.chest) return;
+      if (loc.chestSealedBy && !((st.counters[`kill:${loc.chestSealedBy}`] ?? 0) > 0)) {
+        this.audio.play('deny');
+        this.events.emit('notify', { text: `굳게 잠긴 상자다. ${ENEMIES[loc.chestSealedBy]?.name ?? '주인'}을(를) 쓰러뜨려야 열쇠를 얻을 수 있다`, kind: 'warn' });
+        return;
+      }
       st.openedChests.push(lm.id);
       this.landmarks.markChestOpened(lm.id);
       this.audio.play('discover');
@@ -1013,6 +1033,21 @@ export class Game {
       this.fishing = { t: 2.5 + Math.random() * 2, x: pp.x, z: pp.z };
       this.audio.play('pick', 0.5);
       this.events.emit('notify', { text: '얼음 구멍에 낚싯줄을 드리웠다… (움직이면 놓친다)', kind: 'info' });
+    } else if (lm.kind === 'lamp') {
+      if ((st.counters['lighthouse:lit'] ?? 0) > 0) return;
+      if (!Inv.remove(st.player.inventory, 'charcoal', LIGHTHOUSE.cost)) {
+        this.audio.play('deny');
+        this.events.emit('notify', { text: `등불을 피울 숯 ${LIGHTHOUSE.cost}개가 필요합니다`, kind: 'warn' });
+        return;
+      }
+      st.counters['lighthouse:lit'] = 1;
+      this.landmarks.setLampLit(true);
+      this.audio.play('discover');
+      this.particles.rise(lm.pos.clone().setY(lm.pos.y + 12), 0xffc870, 30, 1.2);
+      this.events.emit('banner', { title: '등대에 불이 켜졌다', subtitle: '산호 섬 근해의 해적선이 지도에 보이고, 바다뱀이 다가오지 못한다', kind: 'region' });
+      this.gainXp(60, '등대');
+      this.quests.check();
+      this.requestAutosave();
     } else if (lm.kind === 'dungeon') {
       this.enterDungeon(loc.dungeon ?? 'crypt');
     } else if (lm.kind === 'station') {
@@ -1082,6 +1117,20 @@ export class Game {
     if (!def?.use) return;
     if (def.use.launchBoat) {
       this.boats.launch();
+      return;
+    }
+    if (def.use.mountCannon) {
+      if (st.boatCannon) {
+        this.events.emit('notify', { text: '이미 배에 대포를 달았습니다', kind: 'warn' });
+        return;
+      }
+      if (!Inv.remove(st.player.inventory, id, 1)) return;
+      st.boatCannon = 1;
+      this.boats.refreshCannon();
+      this.events.emit('notify', { text: '배에 대포를 달았다! 배 위에서 좌클릭으로 대포알을 쏜다(카메라가 보는 쪽)', kind: 'unlock' });
+      this.audio.play('craft');
+      this.quests.check();
+      this.bridge.bump();
       return;
     }
     if (def.use.upgradeSail) {
@@ -1602,12 +1651,13 @@ export class Game {
     const power = def.tool === 'hand' ? 999 : tool ? tool.power : 1;
     node.hp -= power;
     const at = new THREE.Vector3(node.x, node.y + (def.tool === 'axe' ? 1.4 : 0.7), node.z);
-    const color: number = { oak: 0xa8743f, pine: 0x8a5a32, birch: 0xe4e0d4, rock: 0x9a958c, copper: 0xe0823e, crystal: 0x5fe0f0, bush: 0xd8283e, fiber: 0xa9c45a, charred: 0x3a3028, iron: 0xb8b8c0, obsidian: 0x5a3a8a, emberbush: 0xff7a2a, snowpine: 0xe8eef4, silver: 0xdfe6ee, frostcrystal: 0x9ae8ff, snowberry: 0x5a8aff }[node.type];
+    const color: number = { oak: 0xa8743f, pine: 0x8a5a32, birch: 0xe4e0d4, rock: 0x9a958c, copper: 0xe0823e, crystal: 0x5fe0f0, bush: 0xd8283e, fiber: 0xa9c45a, charred: 0x3a3028, iron: 0xb8b8c0, obsidian: 0x5a3a8a, emberbush: 0xff7a2a, snowpine: 0xe8eef4, silver: 0xdfe6ee, frostcrystal: 0x9ae8ff, snowberry: 0x5a8aff, palm: 0xa8743f, banana: 0xf2d24a, coral: 0xe86a5a }[node.type];
     this.particles.burst(at, color, 9, 3.2, 0.09);
     this.audio.play(def.tool === 'axe' ? 'chop' : def.tool === 'pickaxe' ? 'mine' : 'pick');
     this.resources.shake(node);
     const depleted = node.hp <= 0;
     for (const d of def.drops) {
+      if (d.chance !== undefined && Math.random() > d.chance) continue;
       let qty = d.perHit[0] + Math.floor(Math.random() * (d.perHit[1] - d.perHit[0] + 1));
       if (depleted && d.final) qty += d.final[0] + Math.floor(Math.random() * (d.final[1] - d.final[0] + 1));
       if (qty > 0 && tool && tool.tier >= 2 && Math.random() < 0.35) qty++;

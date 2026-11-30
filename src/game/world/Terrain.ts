@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { EMBER_ISLE, FROST_ISLE, WORLD } from '../config';
+import { CORAL_ISLE, EMBER_ISLE, FROST_ISLE, WORLD } from '../config';
 import { Simplex2, fbm, ridged } from '../core/noise';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { groundDetailTexture } from './textures';
 
-export const BIOME = { beach: 0, meadow: 1, forest: 2, highlands: 3, peaks: 4, ocean: 5, ash: 6, volcano: 7, blacksand: 8, tundra: 9, glacier: 10, frostshore: 11 } as const;
+export const BIOME = { beach: 0, meadow: 1, forest: 2, highlands: 3, peaks: 4, ocean: 5, ash: 6, volcano: 7, blacksand: 8, tundra: 9, glacier: 10, frostshore: 11, coralsand: 12, jungle: 13, reef: 14 } as const;
 export type BiomeId = (typeof BIOME)[keyof typeof BIOME];
 
 export const REGIONS: { id: string; name: string; subtitle: string }[] = [
@@ -20,9 +20,12 @@ export const REGIONS: { id: string; name: string; subtitle: string }[] = [
   { id: 'tundra', name: '눈 덮인 툰드라', subtitle: '숨결마저 얼어붙는 설원' },
   { id: 'glacier', name: '빙하 산맥', subtitle: '천 년 묵은 얼음의 능선' },
   { id: 'frostshore', name: '자갈 해안', subtitle: '서리 섬의 바닷가' },
+  { id: 'coralsand', name: '산호 모래사장', subtitle: '눈부시게 하얀 산호섬의 해변' },
+  { id: 'jungle', name: '야자 밀림', subtitle: '앵무새 소리가 울리는 열대의 숲' },
+  { id: 'reef', name: '산호초', subtitle: '얕은 바다 아래 피어난 산호 정원' },
 ];
 
-export type IslandStyle = 'home' | 'ember' | 'frost';
+export type IslandStyle = 'home' | 'ember' | 'frost' | 'coral';
 
 export interface IslandOptions {
   cx: number;
@@ -36,6 +39,11 @@ export interface IslandOptions {
 export const FROST_COVE = { x: FROST_ISLE.cx + 65, z: FROST_ISLE.cz - 120, r: 70 };
 /** The frozen lake on the frost isle (world coordinates): its basin is below sea level and covered in ice. */
 export const FROZEN_LAKE = { x: FROST_ISLE.cx + 45, z: FROST_ISLE.cz + 40, r: 26 };
+
+/** The coral isle's lagoon (world coordinates): a shallow turquoise bay open to the east. */
+export const LAGOON = { x: CORAL_ISLE.cx + 60, z: CORAL_ISLE.cz + 25, r: 42 };
+/** The coral isle's jungle hill (world coordinates). */
+export const CORAL_HILL = { x: CORAL_ISLE.cx - 45, z: CORAL_ISLE.cz - 15, r: 85, h: 30 };
 
 /** Crater of the ember isle volcano, in world coordinates (the boss arena). */
 export const VOLCANO = { x: EMBER_ISLE.cx + 15, z: EMBER_ISLE.cz - 25, floor: 44, craterR: 16, coneR: 118 };
@@ -77,6 +85,14 @@ const COL = {
   glacierIce: C(0xb4d8ec),
   pebble: C(0x86868a),
   pebbleWet: C(0x5e6066),
+  coralSand: C(0xf0e6c8),
+  coralSandWet: C(0xc8bc98),
+  jungle: C(0x2f7a2a),
+  jungle2: C(0x3f8f30),
+  jungleLight: C(0x6aa83a),
+  coralRock: C(0x8a8070),
+  reef: C(0x6ab8a0),
+  reefPink: C(0xd88a8a),
 };
 
 /**
@@ -137,6 +153,7 @@ export class IslandTerrain {
   private rawHeight(x: number, z: number): number {
     if (this.style === 'ember') return this.rawEmber(x, z);
     if (this.style === 'frost') return this.rawFrost(x, z);
+    if (this.style === 'coral') return this.rawCoral(x, z);
     const n = this.noise;
     const R = this.half * 0.86;
     const wx = x + fbm(n, x * 0.003 + 31, z * 0.003 - 17, 3) * 45;
@@ -201,6 +218,34 @@ export class IslandTerrain {
     return lerp(-13, h, Math.pow(coast, 0.8));
   }
 
+  /** The coral isle: a jungle hill, white beaches, a wide reef shelf and a lagoon open to the east. */
+  private rawCoral(x: number, z: number): number {
+    const n = this.noise;
+    const R = this.half * 0.74;
+    const wx = x + fbm(n, x * 0.006 + 13, z * 0.006 - 29, 3) * 30;
+    const wz = z + fbm(n, x * 0.006 - 47, z * 0.006 + 31, 3) * 30;
+    const d = Math.hypot(wx, wz) / R;
+    let h = 2.6 + fbm(n, x * 0.008 + 5, z * 0.008 + 9, 4) * 3.2 + fbm(n, x * 0.035, z * 0.035, 2) * 0.5;
+    // the jungle hill
+    const hx = x - (CORAL_HILL.x - this.cx);
+    const hz = z - (CORAL_HILL.z - this.cz);
+    const hd = Math.hypot(hx, hz) + fbm(n, x * 0.02 + 70, z * 0.02, 2) * 10;
+    const hill = Math.max(0, 1 - hd / CORAL_HILL.r);
+    this.lastMask = hill;
+    h += Math.pow(hill, 1.5) * CORAL_HILL.h + ridged(n, x * 0.025 + 40, z * 0.025, 3) * hill * 3;
+    // the lagoon and the channel to the open sea
+    const lx = x - (LAGOON.x - this.cx);
+    const lz = z - (LAGOON.z - this.cz);
+    const ld = Math.hypot(lx, lz) + fbm(n, x * 0.04, z * 0.04, 2) * 4;
+    const channel = lx > 0 ? smoothstep(14, 6, Math.abs(lz + Math.sin(lx * 0.05) * 4)) : 0;
+    const bay = Math.max(smoothstep(LAGOON.r + 10, LAGOON.r - 4, ld), channel);
+    // reef shelf: the coast steps down to a shallow plateau before the deep sea
+    const shelf = lerp(-13, -1.5 + fbm(n, x * 0.05 + 3, z * 0.05, 2) * 0.5, smoothstep(1.32, 1.08, d));
+    const coast = smoothstep(1.02, 0.8, d);
+    h = lerp(shelf, h, Math.pow(coast, 0.8));
+    return lerp(h, -1.9 + fbm(n, x * 0.06, z * 0.06, 2) * 0.4, bay * coast);
+  }
+
   private heightFn(wxp: number, wzp: number): number {
     const x = wxp - this.cx;
     const z = wzp - this.cz;
@@ -249,6 +294,10 @@ export class IslandTerrain {
         }
         if (this.style === 'frost') {
           this.biomes[i] = this.colourFrost(i, x, z, h, slope, f, mask, jitter, c, tmp);
+          continue;
+        }
+        if (this.style === 'coral') {
+          this.biomes[i] = this.colourCoral(i, x, z, h, slope, f, mask, jitter, c, tmp);
           continue;
         }
 
@@ -334,6 +383,31 @@ export class IslandTerrain {
     if (beachW > 0.5) return BIOME.frostshore;
     if (glacierW > 0.5 || (mask > 0.6 && h > 14)) return BIOME.glacier;
     return BIOME.tundra;
+  }
+
+  private colourCoral(i: number, _x: number, _z: number, h: number, slope: number, f: number, hill: number, jitter: number, c: THREE.Color, tmp: THREE.Color): BiomeId {
+    const jungleW = smoothstep(-0.25, 0.05, f + hill * 0.6);
+    c.copy(COL.jungleLight).lerp(COL.jungle2, clamp(0.5 + jitter * 0.6, 0, 1) * 0.6);
+    tmp.copy(COL.jungle).lerp(COL.jungle2, clamp(0.5 + jitter, 0, 1));
+    c.lerp(tmp, jungleW);
+    const rockW = smoothstep(0.55, 0.9, slope);
+    c.lerp(COL.coralRock, rockW);
+    const beachW = smoothstep(2.4, 1.3, h);
+    tmp.copy(COL.coralSand).lerp(COL.coralSandWet, smoothstep(0.5, -0.3, h));
+    c.lerp(tmp, beachW);
+    // the reef: turquoise sand with pink coral patches under the shallow water
+    const reefW = smoothstep(-0.4, -1.2, h) * (1 - smoothstep(-3, -6, h));
+    tmp.copy(COL.reef).lerp(COL.reefPink, clamp(jitter * 1.4, 0, 1) * 0.6);
+    c.lerp(tmp, reefW);
+    c.lerp(COL.seabed, smoothstep(-4, -9, h));
+    const bright = 1 + jitter * 0.05;
+    this.colors[i * 3] = c.r * bright;
+    this.colors[i * 3 + 1] = c.g * bright;
+    this.colors[i * 3 + 2] = c.b * bright;
+    if (h < -3) return BIOME.ocean;
+    if (h < -0.3) return BIOME.reef;
+    if (beachW > 0.5) return BIOME.coralsand;
+    return BIOME.jungle;
   }
 
   private buildMesh(): THREE.Mesh {
@@ -472,16 +546,17 @@ export class IslandTerrain {
   }
 }
 
-export type IslandId = 'home' | 'ember' | 'frost';
+export type IslandId = 'home' | 'ember' | 'frost' | 'coral';
 
 /**
- * The whole world: the home island plus the ember isle, with the sea in between.
+ * The whole world: the home island plus the ember, frost and coral isles, with the sea in between.
  * Every query is routed to the island under (x, z); open sea is 13 m deep.
  */
 export class Terrain {
   readonly home: IslandTerrain;
   readonly ember: IslandTerrain;
   readonly frost: IslandTerrain;
+  readonly coral: IslandTerrain;
   readonly islands: IslandTerrain[];
   readonly mesh = new THREE.Group();
 
@@ -492,7 +567,8 @@ export class Terrain {
     this.home = new IslandTerrain(seed, zones);
     this.ember = new IslandTerrain(seed + 7717, zones, { ...EMBER_ISLE, style: 'ember' });
     this.frost = new IslandTerrain(seed + 9313, zones, { ...FROST_ISLE, style: 'frost' });
-    this.islands = [this.home, this.ember, this.frost];
+    this.coral = new IslandTerrain(seed + 11939, zones, { ...CORAL_ISLE, style: 'coral' });
+    this.islands = [this.home, this.ember, this.frost, this.coral];
     this.mesh.name = 'terrain';
     for (const t of this.islands) this.mesh.add(t.mesh);
   }
@@ -504,6 +580,8 @@ export class Terrain {
     if (Math.abs(x - e.cx) < e.half && Math.abs(z - e.cz) < e.half) return e;
     const f = this.frost;
     if (Math.abs(x - f.cx) < f.half && Math.abs(z - f.cz) < f.half) return f;
+    const c = this.coral;
+    if (Math.abs(x - c.cx) < c.half && Math.abs(z - c.cz) < c.half) return c;
     return null;
   }
 

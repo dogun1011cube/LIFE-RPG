@@ -1,8 +1,8 @@
 /** Harvestable resource node definitions. */
-export type NodeTypeId = 'oak' | 'pine' | 'birch' | 'rock' | 'copper' | 'crystal' | 'bush' | 'fiber' | 'charred' | 'iron' | 'obsidian' | 'emberbush' | 'snowpine' | 'silver' | 'frostcrystal' | 'snowberry';
+export type NodeTypeId = 'oak' | 'pine' | 'birch' | 'rock' | 'copper' | 'crystal' | 'bush' | 'fiber' | 'charred' | 'iron' | 'obsidian' | 'emberbush' | 'snowpine' | 'silver' | 'frostcrystal' | 'snowberry' | 'palm' | 'banana' | 'coral';
 
 /** Trees fall over when depleted and leave a stump. */
-export const TREE_TYPES: NodeTypeId[] = ['oak', 'pine', 'birch', 'charred', 'snowpine'];
+export const TREE_TYPES: NodeTypeId[] = ['oak', 'pine', 'birch', 'charred', 'snowpine', 'palm'];
 
 export interface NodeDrop {
   item: string;
@@ -42,5 +42,9 @@ export const NODES: Record<NodeTypeId, NodeDef> = {
   silver: { id: 'silver', name: '은광맥', verb: '채광', tool: 'pickaxe', minTier: 3, hp: 13, drops: [{ item: 'silver_ore', perHit: [1, 1], final: [1, 2] }, { item: 'stone', perHit: [0, 1] }], respawn: 720, collider: 0.95, xp: 14 },
   frostcrystal: { id: 'frostcrystal', name: '서리 수정', verb: '채광', tool: 'pickaxe', minTier: 2, hp: 10, drops: [{ item: 'frost_crystal', perHit: [0, 1], final: [1, 2] }], respawn: 900, collider: 0.7, xp: 14 },
   snowberry: { id: 'snowberry', name: '눈딸기 덤불', verb: '따기', tool: 'hand', minTier: 0, hp: 1, drops: [{ item: 'snowberry', perHit: [2, 3] }], respawn: 240, collider: 0, xp: 2 },
+  // ── 산호 섬
+  palm: { id: 'palm', name: '야자수', verb: '베기', tool: 'axe', minTier: 0, hp: 6, drops: [{ item: 'wood', perHit: [1, 1], final: [1, 3] }, { item: 'coconut', perHit: [0, 0], final: [1, 2] }], respawn: 360, collider: 0.32, xp: 4 },
+  banana: { id: 'banana', name: '바나나 나무', verb: '따기', tool: 'hand', minTier: 0, hp: 1, drops: [{ item: 'banana', perHit: [2, 3] }], respawn: 240, collider: 0, xp: 2 },
+  coral: { id: 'coral', name: '산호초', verb: '떼어 내기', tool: 'pickaxe', minTier: 1, hp: 6, drops: [{ item: 'coral', perHit: [0, 1], final: [1, 2] }, { item: 'pearl', perHit: [0, 0], final: [1, 1], chance: 0.3 }], respawn: 600, collider: 0, xp: 8 },
   emberbush: { id: 'emberbush', name: '불씨 덤불', verb: '따기', tool: 'hand', minTier: 0, hp: 1, drops: [{ item: 'ember_fruit', perHit: [1, 2] }], respawn: 240, collider: 0, xp: 2 },
 };

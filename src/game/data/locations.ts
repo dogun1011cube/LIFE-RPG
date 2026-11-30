@@ -1,6 +1,6 @@
 import type { Cost } from './recipes';
 
-export type LocationKind = 'camp' | 'tower' | 'stones' | 'shrine' | 'crystal' | 'wreck' | 'crypt' | 'landing' | 'outpost' | 'crater' | 'cave' | 'hut' | 'lake' | 'keep';
+export type LocationKind = 'camp' | 'tower' | 'stones' | 'shrine' | 'crystal' | 'wreck' | 'crypt' | 'landing' | 'outpost' | 'crater' | 'cave' | 'hut' | 'lake' | 'keep' | 'lighthouse' | 'cove';
 
 export interface LocationDef {
   id: string;
@@ -20,6 +20,10 @@ export interface LocationDef {
   reveals?: string;
   /** the entrance here leads into this dungeon (data/dungeons.ts) */
   dungeon?: string;
+  /** landing: direction the jetty reaches into the sea (radians, 0 = north / -z, -PI/2 = west) */
+  facing?: number;
+  /** the chest stays locked until this enemy has been defeated (kill counter) */
+  chestSealedBy?: string;
 }
 
 export const LOCATIONS: LocationDef[] = [
@@ -147,6 +151,35 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: 'frost_keep', name: '얼어붙은 성채', subtitle: '빙하에 갇힌 옛 요새', kind: 'keep', dungeon: 'frozen_keep', x: -690, z: 715, discoverRadius: 24, flatRadius: 16, xp: 150,
     lore: { title: '성문의 비문', text: '"겨울이 이 성을 삼켰다. 마지막 불꽃이 꺼지는 날, 그녀가 왕좌에 올랐다."' },
+  },
+  // ── 산호 섬 ─────────────────────────────────────────────
+  {
+    id: 'coral_landing', name: '산호 해변 상륙지', subtitle: '하얀 모래 위의 첫 발자국', kind: 'landing', x: 522, z: 392, discoverRadius: 20, flatRadius: 12, flatHeight: 1.7, xp: 150, reveals: 'old_lighthouse', facing: -Math.PI / 2,
+    lore: {
+      title: '난파한 상인의 쪽지',
+      text:
+        '해풍 상단의 배 "갈매기호"가 이 섬 앞바다에서 검은 돛의 배에 습격당했다. 짐은 모두 빼앗기고 나만 겨우 헤엄쳐 왔다.\n\n' +
+        '해적들은 섬 동쪽 석호에 소굴을 틀었다. 밤이면 그들의 모닥불이 보인다. 북쪽 곶의 낡은 등대에 가면 소굴이 내려다보일 것이다.\n\n' +
+        '이 쪽지를 읽는 이여, 해적 선장 "붉은 수염"을 조심하라. 그는 빼앗은 보물을 섬들 곳곳에 묻고, 지도를 조각내 부하들에게 나눠 주었다고 한다.',
+    },
+  },
+  {
+    id: 'old_lighthouse', name: '부서진 등대', subtitle: '꺼진 불빛이 바다를 굽어보는 곳', kind: 'lighthouse', x: 706, z: 268, discoverRadius: 22, flatRadius: 10, flatHeight: 3.2, xp: 120, reveals: 'pirate_cove',
+    lore: {
+      title: '등대지기의 일지',
+      text:
+        '해적들이 등불을 깨뜨리고 기름을 훔쳐 갔다. 불이 꺼진 뒤로 밤바다는 그들의 것이 되었다.\n\n' +
+        '등대에 다시 불을 밝히면(숯 3개) 이 근방 바다가 훤히 보일 것이다. 검은 돛이 어디에 있는지 지도 위에서도 알 수 있으리라. 바다뱀도 불빛을 싫어한다.\n\n' +
+        '남쪽 석호 기슭에 해적들의 목책이 보인다. 선장은 가장 큰 천막에 산다.',
+    },
+  },
+  {
+    id: 'pirate_cove', name: '해적 소굴', subtitle: '붉은 수염 일당의 목책 요새', kind: 'cove', x: 645, z: 450, discoverRadius: 30, flatRadius: 19, flatHeight: 2.6, xp: 200, chestSealedBy: 'pirate_captain',
+    lore: {
+      title: '해적의 규약',
+      text: '하나, 선장의 몫은 둘이다.\n둘, 보물은 묻고 지도는 찢어 나눈다. 조각을 모두 모은 자만이 보물을 찾는다.\n셋, 등대에 불이 켜지면 배를 숨겨라.\n\n— 붉은 수염',
+    },
+    chest: { items: [{ item: 'coin', qty: 120 }, { item: 'map_fragment', qty: 2 }, { item: 'gunpowder', qty: 6 }, { item: 'rum', qty: 3 }] },
   },
 ];
 

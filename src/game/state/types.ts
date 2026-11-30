@@ -159,6 +159,9 @@ export interface GameState {
   boat?: { x: number; z: number; yaw: number } | null;
   boatSail?: number;
   faction: { rep: number; visits: number; nextVisitDay: number; traded: number };
+  /** the pirate sea: a cannon on the boat, the treasure map being followed and the spots already dug up */
+  boatCannon?: number;
+  treasure?: { active: string | null; dug: string[] };
 }
 
 export interface SaveFile {

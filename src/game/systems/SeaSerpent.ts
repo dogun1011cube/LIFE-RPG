@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WORLD } from '../config';
+import { CORAL_ISLE, WORLD } from '../config';
 import { ringTexture } from '../world/textures';
 import type { Game } from '../Game';
 
@@ -42,6 +42,8 @@ export class SeaSerpentSystem {
   /** Open sea, far from every island. */
   private openSea(x: number, z: number): boolean {
     const T = this.game.terrain;
+    // the relit lighthouse keeps serpents away from the coral isle's waters
+    if ((this.game.state.counters['lighthouse:lit'] ?? 0) > 0 && Math.hypot(x - CORAL_ISLE.cx, z - CORAL_ISLE.cz) < 480) return false;
     if (T.islandOf(x, z) && T.heightAt(x, z) > -12) return false;
     for (const [dx, dz] of [
       [40, 0],

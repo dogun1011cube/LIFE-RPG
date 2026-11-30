@@ -32,6 +32,7 @@ const BUFF_INFO: Record<string, { name: string; icon: string }> = {
   fire_ward: { name: '화염 저항 (용암·불 피해 절반, 춥지 않음)', icon: '🔥' },
   warm: { name: '따뜻함 (추위를 느끼지 않음)', icon: '🍲' },
   wet: { name: '젖음 (스태미나 회복 감소)', icon: '💧' },
+  rum: { name: '럼주 (방어 +8)', icon: '🍾' },
 };
 
 function StatusPanel() {
@@ -534,8 +535,18 @@ export function HUD() {
       {game.boats.onBoard && (
         <div className="sail-hint">
           ⛵ 항해 중 · 속도 {Math.abs(game.boats.speed).toFixed(1)} m/s · <kbd>W</kbd>/<kbd>S</kbd> 속도 <kbd>A</kbd>/<kbd>D</kbd> 방향 · 육지 근처에서 <kbd>E</kbd> 내리기
+          {!!game.state.boatCannon && (
+            <>
+              {' '}
+              · <kbd>좌클릭</kbd> 대포 ({game.state.player.inventory.reduce((a, s) => a + (s && s.id === 'cannonball' ? s.qty : 0), 0)}발{game.pirateShips.cannonReady > 0 ? ' · 장전 중' : ''})
+            </>
+          )}
         </div>
       )}
+      {(() => {
+        const n = game.pirateShips.nearest();
+        return n && n.dist < 140 ? <div className="raid-alert pirate">☠ 해적선 {Math.round(n.dist)}m · 선체 {Math.max(0, Math.ceil((n.ship.hp / 320) * 100))}%</div> : null;
+      })()}
       {game.defense.active && <div className="raid-alert">⚔ 습격 중 · 남은 괴물 {game.defense.remaining()}</div>}
       {!game.defense.active && game.state.settlement.raid.tonight && <div className="raid-alert soon">⚠ 오늘 밤 22시 마을 습격 예정</div>}
       <Notifications />
