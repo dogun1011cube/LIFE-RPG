@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { EMBER_ISLE, WORLD } from '../config';
+import { EMBER_ISLE, FROST_ISLE, WORLD } from '../config';
 import { Simplex2, fbm, ridged } from '../core/noise';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { groundDetailTexture } from './textures';
 
-export const BIOME = { beach: 0, meadow: 1, forest: 2, highlands: 3, peaks: 4, ocean: 5, ash: 6, volcano: 7, blacksand: 8 } as const;
+export const BIOME = { beach: 0, meadow: 1, forest: 2, highlands: 3, peaks: 4, ocean: 5, ash: 6, volcano: 7, blacksand: 8, tundra: 9, glacier: 10, frostshore: 11 } as const;
 export type BiomeId = (typeof BIOME)[keyof typeof BIOME];
 
 export const REGIONS: { id: string; name: string; subtitle: string }[] = [
@@ -17,9 +17,12 @@ export const REGIONS: { id: string; name: string; subtitle: string }[] = [
   { id: 'ash', name: '잿빛 평원', subtitle: '그을린 나무와 따뜻한 재의 들판' },
   { id: 'volcano', name: '불의 산', subtitle: '땅속에서 용암이 끓어오른다' },
   { id: 'blacksand', name: '검은 모래 해변', subtitle: '잿불 섬의 바닷가' },
+  { id: 'tundra', name: '눈 덮인 툰드라', subtitle: '숨결마저 얼어붙는 설원' },
+  { id: 'glacier', name: '빙하 산맥', subtitle: '천 년 묵은 얼음의 능선' },
+  { id: 'frostshore', name: '자갈 해안', subtitle: '서리 섬의 바닷가' },
 ];
 
-export type IslandStyle = 'home' | 'ember';
+export type IslandStyle = 'home' | 'ember' | 'frost';
 
 export interface IslandOptions {
   cx: number;
@@ -28,6 +31,9 @@ export interface IslandOptions {
   res: number;
   style: IslandStyle;
 }
+
+/** The frozen lake on the frost isle (world coordinates): its basin is below sea level and covered in ice. */
+export const FROZEN_LAKE = { x: FROST_ISLE.cx + 45, z: FROST_ISLE.cz + 40, r: 26 };
 
 /** Crater of the ember isle volcano, in world coordinates (the boss arena). */
 export const VOLCANO = { x: EMBER_ISLE.cx + 15, z: EMBER_ISLE.cz - 25, floor: 44, craterR: 16, coneR: 118 };
@@ -61,6 +67,14 @@ const COL = {
   crater: C(0x2a1c16),
   blackSand: C(0x3d3936),
   blackWet: C(0x2a2725),
+  frostSnow: C(0xe6edf3),
+  frostSnow2: C(0xd2dce6),
+  moss: C(0x7f8f72),
+  frostRock: C(0x676c74),
+  frostRockDark: C(0x4c5058),
+  glacierIce: C(0xb4d8ec),
+  pebble: C(0x86868a),
+  pebbleWet: C(0x5e6066),
 };
 
 /**
@@ -120,6 +134,7 @@ export class IslandTerrain {
   /** Height before flat zones, in island-local coordinates. */
   private rawHeight(x: number, z: number): number {
     if (this.style === 'ember') return this.rawEmber(x, z);
+    if (this.style === 'frost') return this.rawFrost(x, z);
     const n = this.noise;
     const R = this.half * 0.86;
     const wx = x + fbm(n, x * 0.003 + 31, z * 0.003 - 17, 3) * 45;
@@ -158,6 +173,27 @@ export class IslandTerrain {
     // the crater: a flat floor inside a rim
     const exact = Math.hypot(vx, vz);
     h = lerp(h, VOLCANO.floor, smoothstep(VOLCANO.craterR + 9, VOLCANO.craterR, exact));
+    return lerp(-13, h, Math.pow(coast, 0.8));
+  }
+
+  /** The frost isle: snowy tundra, a glacier range in the north-west and a frozen lake. */
+  private rawFrost(x: number, z: number): number {
+    const n = this.noise;
+    const R = this.half * 0.8;
+    const wx = x + fbm(n, x * 0.005 + 3, z * 0.005 - 9, 3) * 26;
+    const wz = z + fbm(n, x * 0.005 - 33, z * 0.005 + 17, 3) * 26;
+    const d = Math.hypot(wx, wz) / R;
+    const coast = smoothstep(1.02, 0.78, d);
+    let h = 3.6 + fbm(n, x * 0.007 + 5, z * 0.007 + 9, 4) * 4.2 + fbm(n, x * 0.03, z * 0.03, 2) * 0.6;
+    // the glacier range rises in the north-west half
+    const mask = smoothstep(40, -90, x + z + fbm(n, x * 0.006 + 80, z * 0.006, 3) * 45);
+    this.lastMask = mask;
+    h += mask * (ridged(n, x * 0.011 + 200, z * 0.011 - 50, 5) * 46 + 4);
+    // frozen lake basin (filled with ice above the sea)
+    const lx = x - (FROZEN_LAKE.x - this.cx);
+    const lz = z - (FROZEN_LAKE.z - this.cz);
+    const ld = Math.hypot(lx, lz) + fbm(n, x * 0.05, z * 0.05, 2) * 2;
+    h = lerp(h, -2.2, smoothstep(FROZEN_LAKE.r + 8, FROZEN_LAKE.r - 2, ld));
     return lerp(-13, h, Math.pow(coast, 0.8));
   }
 
@@ -205,6 +241,10 @@ export class IslandTerrain {
         const jitter = this.noise.noise(x * 0.15, z * 0.15) * 0.5 + this.noise.noise(x * 0.6 + 7, z * 0.6) * 0.5;
         if (this.style === 'ember') {
           this.biomes[i] = this.colourEmber(i, x, z, h, slope, f, mask, jitter, c, tmp);
+          continue;
+        }
+        if (this.style === 'frost') {
+          this.biomes[i] = this.colourFrost(i, x, z, h, slope, f, mask, jitter, c, tmp);
           continue;
         }
 
@@ -265,6 +305,31 @@ export class IslandTerrain {
     if (beachW > 0.5) return BIOME.blacksand;
     if (volcW > 0.5 || craterW > 0.5) return BIOME.volcano;
     return BIOME.ash;
+  }
+
+  private colourFrost(i: number, x: number, z: number, h: number, slope: number, f: number, mask: number, jitter: number, c: THREE.Color, tmp: THREE.Color): BiomeId {
+    c.copy(COL.frostSnow).lerp(COL.frostSnow2, clamp(0.5 + jitter * 0.8, 0, 1));
+    // wind-swept patches of moss where the snow is thin
+    const mossW = smoothstep(0.12, 0.35, f) * (1 - mask) * 0.6;
+    c.lerp(COL.moss, mossW);
+    const glacierW = clamp(mask * smoothstep(10, 22, h), 0, 1);
+    c.lerp(COL.glacierIce, glacierW * 0.7);
+    const rockW = smoothstep(0.55, 0.9, slope);
+    tmp.copy(COL.frostRock).lerp(COL.frostRockDark, clamp(0.5 + jitter, 0, 1));
+    c.lerp(tmp, rockW);
+    const lake = Math.hypot(x - FROZEN_LAKE.x, z - FROZEN_LAKE.z) < FROZEN_LAKE.r + 3;
+    const beachW = lake ? 0 : smoothstep(2.1, 1.0, h);
+    tmp.copy(COL.pebble).lerp(COL.pebbleWet, smoothstep(0.6, -0.4, h));
+    c.lerp(tmp, beachW);
+    if (!lake) c.lerp(COL.seabed, smoothstep(-1.5, -6, h));
+    const bright = 1 + jitter * 0.04;
+    this.colors[i * 3] = c.r * bright;
+    this.colors[i * 3 + 1] = c.g * bright;
+    this.colors[i * 3 + 2] = c.b * bright;
+    if (h < -2 && !lake) return BIOME.ocean;
+    if (beachW > 0.5) return BIOME.frostshore;
+    if (glacierW > 0.5 || (mask > 0.6 && h > 14)) return BIOME.glacier;
+    return BIOME.tundra;
   }
 
   private buildMesh(): THREE.Mesh {
@@ -403,7 +468,7 @@ export class IslandTerrain {
   }
 }
 
-export type IslandId = 'home' | 'ember';
+export type IslandId = 'home' | 'ember' | 'frost';
 
 /**
  * The whole world: the home island plus the ember isle, with the sea in between.
@@ -412,6 +477,7 @@ export type IslandId = 'home' | 'ember';
 export class Terrain {
   readonly home: IslandTerrain;
   readonly ember: IslandTerrain;
+  readonly frost: IslandTerrain;
   readonly islands: IslandTerrain[];
   readonly mesh = new THREE.Group();
 
@@ -421,7 +487,8 @@ export class Terrain {
   ) {
     this.home = new IslandTerrain(seed, zones);
     this.ember = new IslandTerrain(seed + 7717, zones, { ...EMBER_ISLE, style: 'ember' });
-    this.islands = [this.home, this.ember];
+    this.frost = new IslandTerrain(seed + 9313, zones, { ...FROST_ISLE, style: 'frost' });
+    this.islands = [this.home, this.ember, this.frost];
     this.mesh.name = 'terrain';
     for (const t of this.islands) this.mesh.add(t.mesh);
   }
@@ -431,6 +498,8 @@ export class Terrain {
     if (Math.abs(x - h.cx) < h.half && Math.abs(z - h.cz) < h.half) return h;
     const e = this.ember;
     if (Math.abs(x - e.cx) < e.half && Math.abs(z - e.cz) < e.half) return e;
+    const f = this.frost;
+    if (Math.abs(x - f.cx) < f.half && Math.abs(z - f.cz) < f.half) return f;
     return null;
   }
 

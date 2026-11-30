@@ -1378,6 +1378,9 @@ export class Game {
       this.audio.play(crit ? 'crit' : 'hit');
       const knock = new THREE.Vector3(dx, 0, dz).normalize();
       this.enemies.onDamaged(e, final, knock, heavy);
+      // frost weapons chill what they cut
+      const wpn = this.state.player.equipment.weapon;
+      if (wpn && ITEMS[wpn]?.weapon?.frost && e.hp > 0) e.slowTime = Math.max(e.slowTime, 2.5);
       if (e.hp <= 0) this.onEnemyKilled(e);
     }
     if (hits > 0) {
@@ -1561,7 +1564,7 @@ export class Game {
     const power = def.tool === 'hand' ? 999 : tool ? tool.power : 1;
     node.hp -= power;
     const at = new THREE.Vector3(node.x, node.y + (def.tool === 'axe' ? 1.4 : 0.7), node.z);
-    const color: number = { oak: 0xa8743f, pine: 0x8a5a32, birch: 0xe4e0d4, rock: 0x9a958c, copper: 0xe0823e, crystal: 0x5fe0f0, bush: 0xd8283e, fiber: 0xa9c45a, charred: 0x3a3028, iron: 0xb8b8c0, obsidian: 0x5a3a8a, emberbush: 0xff7a2a }[node.type];
+    const color: number = { oak: 0xa8743f, pine: 0x8a5a32, birch: 0xe4e0d4, rock: 0x9a958c, copper: 0xe0823e, crystal: 0x5fe0f0, bush: 0xd8283e, fiber: 0xa9c45a, charred: 0x3a3028, iron: 0xb8b8c0, obsidian: 0x5a3a8a, emberbush: 0xff7a2a, snowpine: 0xe8eef4, silver: 0xdfe6ee, frostcrystal: 0x9ae8ff, snowberry: 0x5a8aff }[node.type];
     this.particles.burst(at, color, 9, 3.2, 0.09);
     this.audio.play(def.tool === 'axe' ? 'chop' : def.tool === 'pickaxe' ? 'mine' : 'pick');
     this.resources.shake(node);

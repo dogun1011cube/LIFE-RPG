@@ -1,8 +1,8 @@
 /** Harvestable resource node definitions. */
-export type NodeTypeId = 'oak' | 'pine' | 'birch' | 'rock' | 'copper' | 'crystal' | 'bush' | 'fiber' | 'charred' | 'iron' | 'obsidian' | 'emberbush';
+export type NodeTypeId = 'oak' | 'pine' | 'birch' | 'rock' | 'copper' | 'crystal' | 'bush' | 'fiber' | 'charred' | 'iron' | 'obsidian' | 'emberbush' | 'snowpine' | 'silver' | 'frostcrystal' | 'snowberry';
 
 /** Trees fall over when depleted and leave a stump. */
-export const TREE_TYPES: NodeTypeId[] = ['oak', 'pine', 'birch', 'charred'];
+export const TREE_TYPES: NodeTypeId[] = ['oak', 'pine', 'birch', 'charred', 'snowpine'];
 
 export interface NodeDrop {
   item: string;
@@ -37,5 +37,10 @@ export const NODES: Record<NodeTypeId, NodeDef> = {
   charred: { id: 'charred', name: '그을린 나무', verb: '베기', tool: 'axe', minTier: 0, hp: 5, drops: [{ item: 'wood', perHit: [1, 1], final: [1, 2] }, { item: 'charcoal', perHit: [0, 1], final: [1, 2] }], respawn: 360, collider: 0.35, xp: 4 },
   iron: { id: 'iron', name: '철광맥', verb: '채광', tool: 'pickaxe', minTier: 2, hp: 11, drops: [{ item: 'iron_ore', perHit: [1, 1], final: [1, 2] }, { item: 'stone', perHit: [0, 1] }], respawn: 600, collider: 0.95, xp: 10 },
   obsidian: { id: 'obsidian', name: '흑요석', verb: '채광', tool: 'pickaxe', minTier: 3, hp: 13, drops: [{ item: 'obsidian', perHit: [0, 1], final: [1, 2] }], respawn: 900, collider: 0.8, xp: 16 },
+  // ── 서리 섬
+  snowpine: { id: 'snowpine', name: '눈 덮인 소나무', verb: '베기', tool: 'axe', minTier: 0, hp: 8, drops: [{ item: 'wood', perHit: [1, 1], final: [2, 4] }], respawn: 360, collider: 0.4, xp: 4 },
+  silver: { id: 'silver', name: '은광맥', verb: '채광', tool: 'pickaxe', minTier: 3, hp: 13, drops: [{ item: 'silver_ore', perHit: [1, 1], final: [1, 2] }, { item: 'stone', perHit: [0, 1] }], respawn: 720, collider: 0.95, xp: 14 },
+  frostcrystal: { id: 'frostcrystal', name: '서리 수정', verb: '채광', tool: 'pickaxe', minTier: 2, hp: 10, drops: [{ item: 'frost_crystal', perHit: [0, 1], final: [1, 2] }], respawn: 900, collider: 0.7, xp: 14 },
+  snowberry: { id: 'snowberry', name: '눈딸기 덤불', verb: '따기', tool: 'hand', minTier: 0, hp: 1, drops: [{ item: 'snowberry', perHit: [2, 3] }], respawn: 240, collider: 0, xp: 2 },
   emberbush: { id: 'emberbush', name: '불씨 덤불', verb: '따기', tool: 'hand', minTier: 0, hp: 1, drops: [{ item: 'ember_fruit', perHit: [1, 2] }], respawn: 240, collider: 0, xp: 2 },
 };

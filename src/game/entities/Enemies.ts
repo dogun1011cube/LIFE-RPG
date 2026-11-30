@@ -94,8 +94,15 @@ const SPAWN_TABLE_EMBER: Record<number, { day: [string, number][]; night: [strin
   [BIOME.blacksand]: { day: [['magma_slime', 0.6]], night: [['magma_slime', 0.5], ['fire_wisp', 0.5]] },
 };
 
-const GROUP: Record<string, [number, number]> = { slime: [1, 3], wolf: [2, 3], golem: [1, 1], wisp: [1, 2], magma_slime: [1, 3], ash_wolf: [2, 3], lava_golem: [1, 1], fire_wisp: [1, 2] };
-const TYPE_CAP: Record<string, number> = { golem: 3, wolf: 6, wisp: 4, slime: 8, magma_slime: 7, ash_wolf: 6, lava_golem: 3, fire_wisp: 4 };
+/** 서리 섬 */
+const SPAWN_TABLE_FROST: Record<number, { day: [string, number][]; night: [string, number][] }> = {
+  [BIOME.tundra]: { day: [['frost_wolf', 1], ['frost_slime', 0.8]], night: [['frost_wolf', 1], ['ice_wisp', 1]] },
+  [BIOME.glacier]: { day: [['yeti', 1], ['frost_slime', 0.5]], night: [['yeti', 1], ['ice_wisp', 0.8]] },
+  [BIOME.frostshore]: { day: [['frost_slime', 0.6]], night: [['frost_slime', 0.5], ['ice_wisp', 0.5]] },
+};
+
+const GROUP: Record<string, [number, number]> = { frost_slime: [1, 2], frost_wolf: [2, 3], yeti: [1, 1], ice_wisp: [1, 2], slime: [1, 3], wolf: [2, 3], golem: [1, 1], wisp: [1, 2], magma_slime: [1, 3], ash_wolf: [2, 3], lava_golem: [1, 1], fire_wisp: [1, 2] };
+const TYPE_CAP: Record<string, number> = { frost_slime: 6, frost_wolf: 6, yeti: 2, ice_wisp: 4, golem: 3, wolf: 6, wisp: 4, slime: 8, magma_slime: 7, ash_wolf: 6, lava_golem: 3, fire_wisp: 4 };
 
 /** Spawning, AI, combat resolution for all hostile creatures. */
 export class EnemyManager {
@@ -200,7 +207,8 @@ export class EnemyManager {
       if (!isle || Math.abs(x - isle.cx) > isle.half - 20 || Math.abs(z - isle.cz) > isle.half - 20) continue;
       if (game.terrain.heightAt(x, z) < 1.2) continue;
       const biome = game.terrain.biomeAt(x, z);
-      const table = game.terrain.islandId(x, z) === 'ember' ? SPAWN_TABLE_EMBER[biome] : SPAWN_TABLE[biome];
+      const isl = game.terrain.islandId(x, z);
+      const table = isl === 'ember' ? SPAWN_TABLE_EMBER[biome] : isl === 'frost' ? SPAWN_TABLE_FROST[biome] : SPAWN_TABLE[biome];
       if (!table) continue;
       const opts = night ? table.night : table.day;
       const total = opts.reduce((s, o) => s + o[1], 0);

@@ -346,14 +346,15 @@ function wisp(pal = { core: 0xb48aff, emissive: 0x8a4aff, shell: 0x3a2266, shell
   };
 }
 
-function skeleton(archer: boolean, charred = false): EnemyRig {
+function skeleton(archer: boolean, style: 'bone' | 'charred' | 'frozen' = 'bone'): EnemyRig {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  // charred skeletons: blackened bones with embers in the cracks
-  const bone = charred ? mat(0x4a3a32, 0.8, { emissive: 0x5a1a04, emissiveIntensity: 0.5 }) : mat(0xe6dfcc, 0.7);
-  const boneDark = charred ? mat(0x2e2420, 0.85) : mat(0xb8ae94, 0.8);
-  const eye = archer ? 0x5fe0f0 : charred ? 0xffaa2a : 0xff4a2a;
+  // charred: blackened bones with embers in the cracks; frozen: rimed with ice
+  const bone =
+    style === 'charred' ? mat(0x4a3a32, 0.8, { emissive: 0x5a1a04, emissiveIntensity: 0.5 }) : style === 'frozen' ? mat(0xcfe6f4, 0.4, { emissive: 0x2a5a7a, emissiveIntensity: 0.35 }) : mat(0xe6dfcc, 0.7);
+  const boneDark = style === 'charred' ? mat(0x2e2420, 0.85) : style === 'frozen' ? mat(0x8aa8c0, 0.5) : mat(0xb8ae94, 0.8);
+  const eye = archer ? 0x5fe0f0 : style === 'charred' ? 0xffaa2a : style === 'frozen' ? 0x9ae8ff : 0xff4a2a;
   const eyeMat = mat(eye, 0.3, { emissive: eye, emissiveIntensity: 2 });
   const rust = mat(0x7a6a5a, 0.5, { metalness: 0.5 });
   const cyl = (r: number, h: number, m: THREE.Material) => new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.85, h, 6), m);
@@ -478,14 +479,14 @@ function skeleton(archer: boolean, charred = false): EnemyRig {
   };
 }
 
-function keeper(): EnemyRig {
+function keeper(pal = { robe: 0x2a1a3a, robeDark: 0x1a1024, glow: 0xb06aff, glowE: 0x8a4aff }): EnemyRig {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const robe = mat(0x2a1a3a, 0.9, { side: THREE.DoubleSide });
-  const robeDark = mat(0x1a1024, 0.9);
+  const robe = mat(pal.robe, 0.9, { side: THREE.DoubleSide });
+  const robeDark = mat(pal.robeDark, 0.9);
   const bone = mat(0xe6dfcc, 0.7);
-  const glowMat = mat(0xb06aff, 0.3, { emissive: 0x8a4aff, emissiveIntensity: 2 });
+  const glowMat = mat(pal.glow, 0.3, { emissive: pal.glowE, emissiveIntensity: 2 });
   const robeMesh = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.0, 10, 1, true), robe);
   robeMesh.position.y = 1.2;
   const chest = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), robeDark);
@@ -527,7 +528,7 @@ function keeper(): EnemyRig {
   staff.add(pole, orb);
   staff.position.set(0, -0.72, 0.08);
   arms[1].add(staff);
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xb06aff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: pal.glow, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
   glow.scale.set(1.4, 1.4, 1);
   orb.add(glow);
   shadow(root);
@@ -616,7 +617,27 @@ export function buildEnemyRig(model: EnemyModel, scale: number): EnemyRig {
       rig = wisp({ core: 0xffc27a, emissive: 0xff6a1a, shell: 0x6a2a0a, shellE: 0xaa3a0a, glow: 0xff8a3a });
       break;
     case 'cinder':
-      rig = skeleton(false, true);
+      rig = skeleton(false, 'charred');
+      break;
+    case 'frozen':
+      rig = skeleton(false, 'frozen');
+      break;
+    case 'frost_wolf':
+      rig = wolf({ fur: 0xdfe8f0, dark: 0xa8b8c8, eye: 0x5fd8ff });
+      break;
+    case 'frost_slime':
+      rig = slime({ body: 0x9ad8ff, glow: 0x2a7aaa, core: 0xe8f8ff, gi: 0.5 });
+      break;
+    case 'yeti':
+      rig = golem({ color: 0xe6edf3, eye: 0x5fd8ff, horns: true, rune: 0x7ad8ff });
+      rig.root.scale.setScalar(1.15);
+      break;
+    case 'ice_wisp':
+      rig = wisp({ core: 0xdff8ff, emissive: 0x5fd8ff, shell: 0x2a5a7a, shellE: 0x3a8aaa, glow: 0x9ae8ff });
+      break;
+    case 'witch':
+      rig = keeper({ robe: 0xc8dcee, robeDark: 0x5a7a9a, glow: 0x9ae8ff, glowE: 0x4ac8ff });
+      rig.root.scale.setScalar(1.1);
       break;
     case 'sentinel':
       rig = golem({ color: 0x2e2838, eye: 0xc08aff, horns: true, rune: 0x9a5aff, glow: 0x2a1048 });

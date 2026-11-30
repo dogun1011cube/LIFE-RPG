@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { EMBER_ISLE, MAP_REGION, SPAWN } from '../config';
+import { EMBER_ISLE, FROST_ISLE, MAP_REGION, SPAWN } from '../config';
 import { hash2, mulberry32 } from '../core/Random';
 import { smoothstep } from '../core/math';
 import { NODES, TREE_TYPES, type NodeTypeId } from '../data/nodes';
-import { BIOME, VOLCANO, type Terrain } from './Terrain';
+import { BIOME, FROZEN_LAKE, VOLCANO, type Terrain } from './Terrain';
 import type { CollisionWorld, CircleCollider } from './Colliders';
 
 export interface ResourceNode {
@@ -226,7 +226,58 @@ function buildVisuals(): Record<NodeTypeId, PartDef[]> {
   const emberFruit = merge(emberFruits);
   const glowMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.5, emissive: new THREE.Color(0xff5a1a), emissiveIntensity: 1.1 });
 
+  // ── 서리 섬 nodes
+  const snowpine = merge([
+    paint(at(new THREE.CylinderGeometry(0.14, 0.26, 2.4, 6), 0, 1.2, 0), 0x4a3424, 140, 0.08),
+    paint(at(new THREE.ConeGeometry(1.7, 2.3, 8), 0, 2.4, 0), 0x2a4a3a, 141),
+    paint(at(new THREE.ConeGeometry(1.25, 1.0, 8), 0, 3.1, 0), 0xe8eef4, 142, 0.05),
+    paint(at(new THREE.ConeGeometry(1.3, 2.0, 8), 0, 3.5, 0), 0x2e5040, 143),
+    paint(at(new THREE.ConeGeometry(0.95, 0.9, 8), 0, 4.15, 0), 0xeef2f6, 144, 0.05),
+    paint(at(new THREE.ConeGeometry(0.88, 1.7, 7), 0, 4.55, 0), 0x325444, 145),
+    paint(at(new THREE.ConeGeometry(0.5, 0.9, 7), 0, 5.35, 0), 0xf2f6fa, 146, 0.05),
+  ]);
+  const silverChunks: THREE.BufferGeometry[] = [paint(rockGeo(), 0x5e626a, 150, 0.1)];
+  const srng = mulberry32(151);
+  for (let i = 0; i < 8; i++) {
+    const a = srng() * Math.PI * 2;
+    const r = 0.72 + srng() * 0.38;
+    silverChunks.push(paint(at(new THREE.OctahedronGeometry(0.2 + srng() * 0.1, 0), Math.cos(a) * r, 0.35 + srng() * 0.65, Math.sin(a) * r, 1, 1.4, 1, srng(), srng()), 0xdfe6ee, 152 + i, 0.08));
+  }
+  const silver = merge(silverChunks);
+  const fcGeos: THREE.BufferGeometry[] = [paint(jitter(at(new THREE.DodecahedronGeometry(0.6, 0), 0, 0.1, 0, 1.3, 0.5, 1.3), 0.2, 160), 0x6a7480, 161, 0.1)];
+  const frng = mulberry32(162);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + frng();
+    const r = i === 0 ? 0 : 0.3 + frng() * 0.35;
+    const h = i === 0 ? 1.6 : 0.6 + frng() * 0.8;
+    fcGeos.push(paint(at(new THREE.OctahedronGeometry(0.28, 0), Math.cos(a) * r, h * 0.5, Math.sin(a) * r, 0.7, h * 2.4, 0.7, (frng() - 0.5) * 0.6, (frng() - 0.5) * 0.6), 0xbff0ff, 163 + i, 0.12));
+  }
+  const frostcrystal = merge(fcGeos);
+  const frostMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.1, metalness: 0.1, emissive: new THREE.Color(0x4ab8e0), emissiveIntensity: 0.6, transparent: true, opacity: 0.92 });
+  const sbBody = merge([
+    paint(jitter(at(new THREE.IcosahedronGeometry(0.58, 1), 0, 0.46, 0), 0.25, 170), 0x4a6a58, 170),
+    paint(jitter(at(new THREE.IcosahedronGeometry(0.46, 1), 0.42, 0.38, 0.14), 0.25, 171), 0x547260, 171),
+    paint(at(new THREE.IcosahedronGeometry(0.5, 1), 0.05, 0.75, 0), 0xeef2f6, 172, 0.05),
+  ]);
+  const sbFruits: THREE.BufferGeometry[] = [];
+  const sbr = mulberry32(173);
+  for (let i = 0; i < 10; i++) {
+    const a = sbr() * Math.PI * 2;
+    sbFruits.push(paint(at(new THREE.IcosahedronGeometry(0.075, 0), Math.cos(a) * 0.55, 0.3 + sbr() * 0.4, Math.sin(a) * 0.45), 0x5a8aff, 174 + i, 0.15));
+  }
+  const sbFruit = merge(sbFruits);
+
   return {
+    snowpine: [
+      { geo: snowpine, mat: foliage, when: 'alive', shadow: true },
+      { geo: stump, mat: solid, when: 'depleted', shadow: false },
+    ],
+    silver: [{ geo: silver, mat: solid, when: 'alive', shadow: true }],
+    frostcrystal: [{ geo: frostcrystal, mat: frostMat, when: 'alive', shadow: true }],
+    snowberry: [
+      { geo: sbBody, mat: solid, when: 'always', shadow: true },
+      { geo: sbFruit, mat: solid, when: 'alive', shadow: false },
+    ],
     charred: [
       { geo: charred, mat: solid, when: 'alive', shadow: true },
       { geo: charredStump, mat: solid, when: 'depleted', shadow: false },
@@ -316,7 +367,7 @@ export class ResourceSystem {
     const y = this.terrain.heightAt(x, z);
     const cx = Math.min(CHUNKS_PER_SIDE - 1, Math.max(0, Math.floor((x - CX0) / CHUNK)));
     const cz = Math.min(CHUNKS_PER_SIDE - 1, Math.max(0, Math.floor((z - CZ0) / CHUNK)));
-    const sunk = type === 'rock' || type === 'copper' || type === 'iron' || type === 'obsidian';
+    const sunk = type === 'rock' || type === 'copper' || type === 'iron' || type === 'obsidian' || type === 'silver';
     const node: ResourceNode = { id, type, x, y: y - (sunk ? 0.15 * scale : 0.05), z, rot, scale, hp: NODES[type].hp, alive: true, respawnAt: 0, chunk: cx + cz * CHUNKS_PER_SIDE, slot: 0, collider: null };
     this.nodes.push(node);
     const k = this.gridKey(x, z);
@@ -418,6 +469,46 @@ export class ResourceSystem {
     }
     // Appended after the home island so saved node ids stay valid
     this.generateEmber();
+    this.generateFrost();
+  }
+
+  /** The frost isle: snowy pines on the tundra, silver and frost crystals in the glaciers. */
+  private generateFrost() {
+    const F = FROST_ISLE;
+    const half = F.size / 2;
+    const step = 5;
+    const seed = this.seed + 7000;
+    let ix = 0;
+    for (let gx = F.cx - half + step / 2; gx < F.cx + half; gx += step, ix++) {
+      let iz = 0;
+      for (let gz = F.cz - half + step / 2; gz < F.cz + half; gz += step, iz++) {
+        const r1 = hash2(ix, iz, seed + 11);
+        const x = gx + (hash2(ix, iz, seed + 12) - 0.5) * step * 0.9;
+        const z = gz + (hash2(ix, iz, seed + 13) - 0.5) * step * 0.9;
+        if (!this.canPlace(x, z)) continue;
+        if (Math.hypot(x - FROZEN_LAKE.x, z - FROZEN_LAKE.z) < FROZEN_LAKE.r + 4) continue; // keep the ice clear
+        const biome = this.terrain.biomeAt(x, z);
+        const slope = this.terrain.slopeAt(x, z);
+        let type: NodeTypeId | null = null;
+        if (biome === BIOME.tundra) {
+          const f = this.terrain.forestAt(x, z);
+          if (r1 < 0.03 + Math.max(0, f) * 0.35) type = 'snowpine';
+          else if (r1 < 0.075 + Math.max(0, f) * 0.35) type = r1 < 0.05 + Math.max(0, f) * 0.35 ? 'rock' : 'snowberry';
+        } else if (biome === BIOME.glacier) {
+          if (r1 < 0.045) type = 'rock';
+          else if (r1 < 0.08) type = 'silver';
+          else if (r1 < 0.1) type = 'frostcrystal';
+          else if (r1 < 0.11 && slope < 0.6) type = 'snowpine';
+        } else if (biome === BIOME.frostshore) {
+          if (r1 < 0.015) type = 'rock';
+        }
+        if (!type) continue;
+        if (type === 'snowpine' && slope > 0.85) continue;
+        const sc = hash2(ix, iz, seed + 16);
+        const scale = type === 'snowpine' ? 0.85 + sc * 0.5 : type === 'rock' || type === 'silver' ? 0.65 + sc * 0.6 : 0.85 + sc * 0.4;
+        this.add(type, x, z, hash2(ix, iz, seed + 15) * Math.PI * 2, scale);
+      }
+    }
   }
 
   /** The volcanic isle: charred trees, iron on the slopes, obsidian around the crater. */

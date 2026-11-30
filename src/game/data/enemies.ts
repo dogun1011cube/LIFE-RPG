@@ -1,4 +1,4 @@
-export type EnemyModel = 'slime' | 'wolf' | 'golem' | 'wisp' | 'warden' | 'skeleton' | 'archer' | 'keeper' | 'magma_slime' | 'ash_wolf' | 'lava_golem' | 'fire_wisp' | 'titan' | 'cinder' | 'sentinel';
+export type EnemyModel = 'slime' | 'wolf' | 'golem' | 'wisp' | 'warden' | 'skeleton' | 'archer' | 'keeper' | 'magma_slime' | 'ash_wolf' | 'lava_golem' | 'fire_wisp' | 'titan' | 'cinder' | 'sentinel' | 'frozen' | 'frost_wolf' | 'frost_slime' | 'yeti' | 'ice_wisp' | 'witch';
 
 export interface AttackDef {
   kind: 'melee' | 'lunge' | 'slam' | 'ranged' | 'burst' | 'summon';
@@ -60,6 +60,8 @@ export interface EnemyDef {
   bossTitle?: string;
   /** fire creature: its hits are halved by fire resistance, rain weakens it */
   fire?: boolean;
+  /** frost creature: its hits chill you (warmth) */
+  frost?: boolean;
 }
 
 const list: EnemyDef[] = [
@@ -192,6 +194,58 @@ const list: EnemyDef[] = [
       { kind: 'burst', range: 30, minRange: 4, windup: 1.0, active: 0.1, recover: 1.2, mult: 0.7, projCount: 10, projSpeed: 11, weight: 1, phase: 2, color: 0xb06aff },
     ],
     drops: [{ item: 'obsidian', chance: 1, min: 3, max: 5 }, { item: 'crystal', chance: 1, min: 2, max: 3 }, { item: 'health_potion', chance: 1, min: 1, max: 2 }],
+  },
+  // ── 서리 섬 ─────────────────────────────────────────────
+  {
+    id: 'frost_slime', name: '얼음 슬라임', level: 10, model: 'frost_slime', hp: 150, damage: 19, defense: 5, speed: 1.3, chaseSpeed: 3.0,
+    radius: 0.65, height: 0.95, scale: 1.1, aggroRange: 11, leash: 30, cooldown: 1.1, poise: 0, xp: 48, frost: true,
+    attacks: [{ kind: 'lunge', range: 3, windup: 0.55, active: 0.35, recover: 0.7, mult: 1, lungeSpeed: 8 }],
+    drops: [{ item: 'slime_gel', chance: 0.7, min: 1, max: 2 }, { item: 'frost_crystal', chance: 0.12, min: 1, max: 1 }],
+  },
+  {
+    id: 'frost_wolf', name: '서리 늑대', level: 12, model: 'frost_wolf', hp: 210, damage: 26, defense: 6, speed: 2.3, chaseSpeed: 7.0,
+    radius: 0.6, height: 1.0, scale: 1.12, aggroRange: 17, leash: 42, cooldown: 0.95, poise: 0, xp: 80, frost: true,
+    attacks: [
+      { kind: 'melee', range: 2.1, windup: 0.36, active: 0.15, recover: 0.45, mult: 1, arc: 80, weight: 1 },
+      { kind: 'lunge', range: 7.5, minRange: 3.5, windup: 0.62, active: 0.4, recover: 0.8, mult: 1.3, lungeSpeed: 15, weight: 0.6 },
+    ],
+    drops: [{ item: 'wolf_pelt', chance: 1, min: 1, max: 2 }, { item: 'raw_meat', chance: 0.8, min: 1, max: 2 }],
+  },
+  {
+    id: 'yeti', name: '설인', level: 14, model: 'yeti', hp: 600, damage: 40, defense: 14, speed: 1.2, chaseSpeed: 3.0,
+    radius: 1.2, height: 2.6, scale: 1, aggroRange: 13, leash: 36, cooldown: 1.4, poise: 40, xp: 190, frost: true,
+    attacks: [
+      { kind: 'slam', range: 3.2, windup: 0.95, active: 0.2, recover: 1.0, mult: 1.1, aoe: 3.8, weight: 1 },
+      { kind: 'melee', range: 2.9, windup: 0.65, active: 0.2, recover: 0.75, mult: 0.85, arc: 110, weight: 1 },
+    ],
+    drops: [{ item: 'wolf_pelt', chance: 1, min: 2, max: 3 }, { item: 'silver_ore', chance: 0.6, min: 1, max: 3 }, { item: 'frost_crystal', chance: 0.35, min: 1, max: 2 }],
+  },
+  {
+    id: 'ice_wisp', name: '얼음 정령', level: 12, model: 'ice_wisp', hp: 120, damage: 22, defense: 0, speed: 2.0, chaseSpeed: 3.8,
+    radius: 0.5, height: 1.0, scale: 1, aggroRange: 22, leash: 50, cooldown: 1.3, poise: 0, xp: 70, nightOnly: true, flying: true, keepDistance: 8, frost: true,
+    attacks: [{ kind: 'ranged', range: 16, windup: 0.8, active: 0.1, recover: 0.9, mult: 1, projSpeed: 12, color: 0x9ae8ff }],
+    drops: [{ item: 'frost_crystal', chance: 0.35, min: 1, max: 1 }, { item: 'gloom_essence', chance: 0.3, min: 1, max: 1 }],
+  },
+  // ── 얼어붙은 성채 (dungeon) ─────────────────────────────
+  {
+    id: 'frozen_skeleton', name: '얼어붙은 해골', level: 13, model: 'frozen', hp: 240, damage: 28, defense: 10, speed: 1.6, chaseSpeed: 4.3,
+    radius: 0.5, height: 1.8, scale: 1.08, aggroRange: 14, leash: 30, cooldown: 1.05, poise: 20, xp: 95, dungeon: true, frost: true,
+    attacks: [
+      { kind: 'melee', range: 2.3, windup: 0.5, active: 0.15, recover: 0.5, mult: 1, arc: 95, weight: 1 },
+      { kind: 'lunge', range: 5.5, minRange: 2.8, windup: 0.7, active: 0.35, recover: 0.8, mult: 1.2, lungeSpeed: 12, weight: 0.5 },
+    ],
+    drops: [{ item: 'bone', chance: 0.8, min: 1, max: 3 }, { item: 'silver_ore', chance: 0.3, min: 1, max: 2 }],
+  },
+  {
+    id: 'frost_witch', name: '서리 마녀', level: 15, model: 'witch', bossTitle: '얼어붙은 성채의 주인', hp: 1700, damage: 30, defense: 10, speed: 1.6, chaseSpeed: 2.8,
+    radius: 0.85, height: 2.7, scale: 1, aggroRange: 28, leash: 40, cooldown: 1.2, poise: 45, xp: 1100, boss: true, dungeon: true, keepDistance: 7, frost: true,
+    attacks: [
+      { kind: 'ranged', range: 20, windup: 0.75, active: 0.1, recover: 0.85, mult: 0.9, projSpeed: 14, homing: 0.9, color: 0x9ae8ff, weight: 1.3 },
+      { kind: 'slam', range: 3.4, windup: 0.95, active: 0.2, recover: 1.0, mult: 1.2, aoe: 4.8, weight: 1.4 },
+      { kind: 'summon', range: 30, windup: 1.2, active: 0.1, recover: 1.0, mult: 0, summon: 'frozen_skeleton', count: 2, weight: 0.7 },
+      { kind: 'burst', range: 30, minRange: 4, windup: 1.0, active: 0.1, recover: 1.2, mult: 0.7, projCount: 14, projSpeed: 10, weight: 1, phase: 2, color: 0x9ae8ff },
+    ],
+    drops: [{ item: 'frost_heart', chance: 1, min: 1, max: 1 }, { item: 'frost_crystal', chance: 1, min: 3, max: 5 }, { item: 'silver_ingot', chance: 1, min: 3, max: 5 }],
   },
   {
     id: 'raider_skeleton', name: '떠도는 해골', level: 5, model: 'skeleton', hp: 78, damage: 12, defense: 4, speed: 1.6, chaseSpeed: 4.0,

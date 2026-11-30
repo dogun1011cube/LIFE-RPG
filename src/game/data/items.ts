@@ -16,10 +16,11 @@ export interface ItemDef {
   stack: number;
   icon: IconSpec;
   value: number; // base trade value, used by the future economy
-  weapon?: { damage: number; reach: number; speed: number; color: number; kind: 'club' | 'sword' | 'blade' };
+  weapon?: { damage: number; reach: number; speed: number; color: number; kind: 'club' | 'sword' | 'blade'; frost?: boolean };
   tool?: { kind: 'axe' | 'pickaxe'; tier: number; power: number; speed: number; color: number };
-  armor?: { defense: number; color: number };
-  trinket?: { hp?: number; mana?: number; manaRegen?: number; crit?: number; defense?: number; attackPct?: number };
+  /** cold: 0..1 resistance to freezing on the frost isle */
+  armor?: { defense: number; color: number; cold?: number };
+  trinket?: { hp?: number; mana?: number; manaRegen?: number; crit?: number; defense?: number; attackPct?: number; cold?: number };
   use?: { heal?: number; mana?: number; hot?: { amount: number; duration: number }; stamina?: number; buff?: string; resetSkills?: boolean; launchBoat?: boolean; upgradeSail?: boolean };
 }
 
@@ -70,6 +71,15 @@ const list: ItemDef[] = [
   { id: 'ember_fruit', name: '불씨 열매', desc: '속이 따뜻하게 빛나는 열매. 먹으면 잠시 화염 저항을 얻는다(용암·불 피해 절반).', category: 'consumable', rarity: 'uncommon', stack: 30, icon: { shape: 'berry', c1: '#ff7a2a', c2: '#ffd27a' }, value: 5, use: { heal: 12, buff: 'fire_ward' } },
   { id: 'ember_core', name: '용암 핵', desc: '용암 거신의 심장. 아직도 뜨겁게 맥동한다.', category: 'special', rarity: 'legendary', stack: 5, icon: { shape: 'core', c1: '#ff6a2a', c2: '#5a1a0a' }, value: 300 },
   { id: 'boat', name: '작은 배', desc: '돛 하나 달린 나무배. 바닷가 얕은 물 근처에서 사용하면 배를 띄운다. 먼 바다를 건너려면 반드시 필요하다.', category: 'special', rarity: 'rare', stack: 1, icon: { shape: 'boat', c1: '#a8743f', c2: '#e8dcc0' }, value: 60, use: { launchBoat: true } },
+  { id: 'silver_ore', name: '은광석', desc: '빙하 산맥에서 캔 반짝이는 광석. 철 곡괭이가 있어야 캘 수 있다.', category: 'material', rarity: 'rare', stack: 99, icon: { shape: 'ore', c1: '#6a6e76', c2: '#e6edf4' }, value: 12 },
+  { id: 'silver_ingot', name: '은 주괴', desc: '차갑게 빛나는 은. 서리검의 재료.', category: 'material', rarity: 'rare', stack: 99, icon: { shape: 'ingot', c1: '#eef2f8', c2: '#9aa4b0' }, value: 26 },
+  { id: 'frost_crystal', name: '서리 수정', desc: '영원히 녹지 않는 얼음 결정. 냉기를 품고 있다.', category: 'material', rarity: 'rare', stack: 99, icon: { shape: 'crystal', c1: '#bff0ff', c2: '#4ab8e0' }, value: 22 },
+  { id: 'snowberry', name: '눈딸기', desc: '눈 속에서 자라는 푸른 딸기. 조금 회복된다. 따뜻한 수프의 재료.', category: 'consumable', rarity: 'common', stack: 40, icon: { shape: 'berry', c1: '#5a8aff', c2: '#e8eef4' }, value: 2, use: { heal: 8 } },
+  { id: 'trout', name: '얼음 송어', desc: '얼어붙은 호수에서 낚은 송어. 모닥불에 구워 먹자.', category: 'consumable', rarity: 'common', stack: 20, icon: { shape: 'meat', c1: '#8aa8c8', c2: '#e8eef4' }, value: 4, use: { heal: 6 } },
+  { id: 'cooked_trout', name: '구운 송어', desc: '노릇하게 구운 송어. 든든하다.', category: 'consumable', rarity: 'uncommon', stack: 20, icon: { shape: 'meat', c1: '#c8884a', c2: '#f3e0d0' }, value: 8, use: { heal: 38, buff: 'well_fed' } },
+  { id: 'hot_soup', name: '따뜻한 수프', desc: '뜨끈한 고기 수프. 먹으면 한동안 추위를 느끼지 않는다.', category: 'consumable', rarity: 'uncommon', stack: 20, icon: { shape: 'potion', c1: '#c8702a', c2: '#f3d79a' }, value: 10, use: { heal: 30, buff: 'warm' } },
+  { id: 'fishing_rod', name: '낚싯대', desc: '얼어붙은 호수의 얼음 구멍에서 낚시를 할 수 있다.', category: 'special', rarity: 'common', stack: 1, icon: { shape: 'club', c1: '#a8743f', c2: '#e8dcc0' }, value: 12 },
+  { id: 'frost_heart', name: '서리 심장', desc: '서리 마녀의 심장. 손에 쥐면 손끝이 얼어붙는다.', category: 'special', rarity: 'legendary', stack: 5, icon: { shape: 'core', c1: '#9ae8ff', c2: '#2a4a6a' }, value: 300 },
   { id: 'spice', name: '향신료', desc: '바다 건너 온 귀한 향신료. 마을 창고에 두면 주민들이 매일 조금씩 쓰며 행복해한다(행복도 +6).', category: 'material', rarity: 'uncommon', stack: 50, icon: { shape: 'berry', c1: '#c8502a', c2: '#e8b84a' }, value: 10 },
   { id: 'sail_upgrade', name: '고급 돛', desc: '해풍 상단의 질긴 돛. 사용하면 배의 속도가 35% 빨라진다.', category: 'special', rarity: 'epic', stack: 1, icon: { shape: 'boat', c1: '#6a4426', c2: '#2c6a9a' }, value: 100, use: { upgradeSail: true } },
   { id: 'seawind_charm', name: '해풍의 부적', desc: '해풍 상단의 동맹에게만 주어지는 부적. 바닷바람처럼 날렵해진다.', category: 'accessory', rarity: 'epic', stack: 1, icon: { shape: 'charm', c1: '#2c6a9a', c2: '#e8dcc0' }, value: 220, trinket: { hp: 25, crit: 0.06, defense: 4 } },
@@ -92,6 +102,7 @@ const list: ItemDef[] = [
   { id: 'wooden_club', name: '나무 몽둥이', desc: '투박한 나무 몽둥이. 없는 것보단 낫다.', category: 'weapon', rarity: 'common', stack: 1, icon: { shape: 'club', c1: '#8a5a32', c2: '#5a3a1e' }, value: 2, weapon: { damage: 4, reach: 2.1, speed: 1.0, color: 0x8a5a32, kind: 'club' } },
   { id: 'stone_sword', name: '돌검', desc: '날카롭게 갈아낸 돌날을 묶은 검.', category: 'weapon', rarity: 'common', stack: 1, icon: { shape: 'sword', c1: '#a3a39e', c2: '#6b4a2a' }, value: 8, weapon: { damage: 9, reach: 2.3, speed: 1.0, color: 0x9a9a95, kind: 'sword' } },
   { id: 'copper_sword', name: '구리검', desc: '제련된 구리로 벼려낸 검. 균형이 좋다.', category: 'weapon', rarity: 'uncommon', stack: 1, icon: { shape: 'sword', c1: '#e08a4a', c2: '#5a3a1e' }, value: 40, weapon: { damage: 16, reach: 2.4, speed: 1.05, color: 0xd9793a, kind: 'sword' } },
+  { id: 'frost_blade', name: '서리검', desc: '은 칼날에 서리 수정을 박은 검. 베인 적은 얼어붙어 느려진다.', category: 'weapon', rarity: 'epic', stack: 1, icon: { shape: 'sword', c1: '#bff0ff', c2: '#3a4a6a' }, value: 260, weapon: { damage: 32, reach: 2.6, speed: 1.1, color: 0x9ae8ff, kind: 'blade', frost: true } },
   { id: 'iron_sword', name: '철검', desc: '잿불 섬의 철로 벼린 검. 묵직하고 날카롭다.', category: 'weapon', rarity: 'rare', stack: 1, icon: { shape: 'sword', c1: '#c8c8d4', c2: '#3a3a44' }, value: 90, weapon: { damage: 24, reach: 2.5, speed: 1.05, color: 0xc8c8d4, kind: 'sword' } },
   { id: 'obsidian_blade', name: '흑요석 대검', desc: '용암 핵의 열로 흑요석을 녹여 붙인 검. 검은 날에 불씨가 흐른다.', category: 'weapon', rarity: 'legendary', stack: 1, icon: { shape: 'sword', c1: '#5a3a8a', c2: '#ff6a2a' }, value: 400, weapon: { damage: 38, reach: 2.7, speed: 1.1, color: 0x6a3aa8, kind: 'blade' } },
   { id: 'crystal_blade', name: '공명의 검', desc: '공명 수정을 품은 검. 휘두를 때마다 맑은 소리가 울린다.', category: 'weapon', rarity: 'epic', stack: 1, icon: { shape: 'sword', c1: '#5fe0f0', c2: '#3a2a5a' }, value: 150, weapon: { damage: 27, reach: 2.6, speed: 1.1, color: 0x5fe0f0, kind: 'blade' } },
@@ -107,9 +118,11 @@ const list: ItemDef[] = [
   // ── Armor ──────────────────────────────────────────────────
   { id: 'iron_axe', name: '철 도끼', desc: '나무를 한두 번에 쓰러뜨리는 철 도끼.', category: 'tool', rarity: 'rare', stack: 1, icon: { shape: 'axe', c1: '#c8c8d4', c2: '#6b4a2e' }, value: 60, tool: { kind: 'axe', tier: 3, power: 5, speed: 0.5, color: 0xc8c8d4 } },
   { id: 'iron_pickaxe', name: '철 곡괭이', desc: '흑요석도 깨는 철 곡괭이.', category: 'tool', rarity: 'rare', stack: 1, icon: { shape: 'pickaxe', c1: '#c8c8d4', c2: '#6b4a2e' }, value: 60, tool: { kind: 'pickaxe', tier: 3, power: 5, speed: 0.52, color: 0xc8c8d4 } },
+  { id: 'fur_coat', name: '털 외투', desc: '늑대 털을 겹겹이 댄 두꺼운 외투. 방어력은 낮지만 추위를 70% 막아 준다.', category: 'armor', rarity: 'rare', stack: 1, icon: { shape: 'armor', c1: '#c8b8a0', c2: '#7a6a5a' }, value: 70, armor: { defense: 14, color: 0xb8a890, cold: 0.7 } },
   { id: 'iron_armor', name: '철 갑옷', desc: '철판을 이어 붙인 갑옷. 웬만한 공격은 튕겨 낸다.', category: 'armor', rarity: 'epic', stack: 1, icon: { shape: 'armor', c1: '#b8b8c4', c2: '#4a4a54' }, value: 180, armor: { defense: 28, color: 0xa8a8b4 } },
+  { id: 'glacier_amulet', name: '빙하의 목걸이', desc: '서리 심장을 은으로 감싼 목걸이. 마력이 맑아지고 추위가 전혀 닿지 않는다.', category: 'accessory', rarity: 'legendary', stack: 1, icon: { shape: 'amulet', c1: '#9ae8ff', c2: '#eef2f8' }, value: 340, trinket: { mana: 45, manaRegen: 2, defense: 6, cold: 1 } },
   { id: 'sentinel_ring', name: '파수꾼의 반지', desc: '흑요석 파수꾼의 심장석을 박은 반지. 몸이 바위처럼 단단해진다.', category: 'accessory', rarity: 'epic', stack: 1, icon: { shape: 'ring', c1: '#8a5aff', c2: '#2e2838' }, value: 240, trinket: { hp: 40, defense: 8 } },
-  { id: 'magma_amulet', name: '용암 목걸이', desc: '용암 핵 조각을 흑요석에 박은 목걸이. 불꽃 같은 힘이 솟는다.', category: 'accessory', rarity: 'legendary', stack: 1, icon: { shape: 'amulet', c1: '#ff6a2a', c2: '#3a2a5a' }, value: 350, trinket: { hp: 30, attackPct: 0.12, crit: 0.05 } },
+  { id: 'magma_amulet', name: '용암 목걸이', desc: '용암 핵 조각을 흑요석에 박은 목걸이. 불꽃 같은 힘이 솟고, 몸 안의 열기가 추위를 절반 막아 준다.', category: 'accessory', rarity: 'legendary', stack: 1, icon: { shape: 'amulet', c1: '#ff6a2a', c2: '#3a2a5a' }, value: 350, trinket: { hp: 30, attackPct: 0.12, crit: 0.05, cold: 0.5 } },
   { id: 'leather_armor', name: '가죽 갑옷', desc: '가볍고 질긴 가죽 갑옷.', category: 'armor', rarity: 'uncommon', stack: 1, icon: { shape: 'armor', c1: '#9b6236', c2: '#5a3a1e' }, value: 35, armor: { defense: 8, color: 0x8a5530 } },
   { id: 'copper_armor', name: '구리 갑옷', desc: '구리 판으로 보강한 갑옷. 묵직한 안정감.', category: 'armor', rarity: 'rare', stack: 1, icon: { shape: 'armor', c1: '#d9793a', c2: '#6b3a1e' }, value: 90, armor: { defense: 18, color: 0xc8703a } },
 
