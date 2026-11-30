@@ -14,11 +14,22 @@ interface Route {
   length: number;
 }
 
+interface Worker {
+  model: CharacterModel;
+  /** where they work, and the hall's porch where they bring what they made */
+  spot: THREE.Vector3;
+  porch: THREE.Vector3;
+  phase: number;
+}
+
 interface Visual {
   island: OutpostIsland;
-  workers: { model: CharacterModel; x: number; z: number; phase: number }[];
+  workers: Worker[];
   boat: THREE.Group;
 }
+
+/** A settler's day in a loop: work at the spot, carry it to the hall, rest a moment, walk back. */
+const WORK_CYCLE = { work: 6, walk: 2.5, rest: 2 };
 
 /**
  * Outposts: an 개척 본부 on the ember, frost or coral isle. Send settlers from the home village; each
@@ -152,14 +163,19 @@ export class OutpostSystem {
   produce(island: OutpostIsland) {
     const o = this.state(island);
     if (!this.hall(island) || o.workers.length === 0) return;
+    let full = false;
     for (let w = 0; w < o.workers.length; w++) {
       for (const p of OUTPOST_PRODUCTION[island]) {
         if (p.chance !== undefined && Math.random() > p.chance) continue;
-        if (this.stockTotal(o) + p.qty > OUTPOST.stockCap) continue;
+        if (this.stockTotal(o) + p.qty > OUTPOST.stockCap) {
+          full = true;
+          continue;
+        }
         o.stock[p.item] = (o.stock[p.item] ?? 0) + p.qty;
         o.produced += p.qty;
       }
     }
+    if (full) this.game.events.emit('notify', { text: `${OUTPOST_ISLAND_NAME[island]} 개척지 창고가 가득 찼다 (선착장을 지어 화물선을 보내거나 직접 꺼내자)`, kind: 'warn' });
     const c = this.game.state.counters;
     c['outpost:produced'] = Object.values(this.all).reduce((a, x) => a + x.produced, 0);
   }
@@ -243,7 +259,7 @@ export class OutpostSystem {
     const pirate = island === 'coral' && !game.cove.captainDefeated;
     const lit = (game.state.counters['lighthouse:lit'] ?? 0) > 0;
     const raided = pirate && Math.random() < (lit ? OUTPOST.pirateRiskLit : OUTPOST.pirateRisk);
-    o.transit = { items: { ...o.stock }, t: 0, total: r.length / OUTPOST.cargoSpeed, raided };
+    o.transit = { items: { ...o.stock }, t: 0, total: r.length / OUTPOST.cargoSpeed, raided, stage: 'pending', lost: false };
     o.stock = {};
     o.cargoDay = game.env.day;
     game.events.emit('notify', { text: `${OUTPOST_ISLAND_NAME[island]} 개척지에서 화물선이 출항했다`, kind: 'info' });
@@ -254,14 +270,10 @@ export class OutpostSystem {
     const game = this.game;
     const t = o.transit!;
     o.transit = null;
+    // older saves decided the raid at arrival
+    if (t.raided && t.stage === undefined) this.takeHalf(t);
     const items = { ...t.items };
-    let lost = '';
-    if (t.raided) {
-      for (const k of Object.keys(items)) items[k] = Math.floor(items[k] / 2);
-      lost = ' (해적에게 절반을 빼앗겼다!)';
-      const c = game.state.counters;
-      c['cargo:raided'] = (c['cargo:raided'] ?? 0) + 1;
-    }
+    const lost = t.lost ? ' (해적에게 절반을 빼앗겼다)' : '';
     const parts: string[] = [];
     let total = 0;
     for (const [id, n] of Object.entries(items)) {
@@ -276,9 +288,66 @@ export class OutpostSystem {
     c['cargo:deliveries'] = (c['cargo:deliveries'] ?? 0) + 1;
     c['cargo:items'] = (c['cargo:items'] ?? 0) + total;
     game.settlement.log(`화물선 도착 (${OUTPOST_ISLAND_NAME[island]}): ${parts.join(', ') || '없음'}${lost}`);
-    game.events.emit('notify', { text: `화물선 도착: ${parts.slice(0, 4).join(', ') || '빈 배'}${lost}`, kind: t.raided ? 'warn' : 'item' });
+    game.events.emit('notify', { text: `화물선 도착: ${parts.slice(0, 4).join(', ') || '빈 배'}${lost}`, kind: t.lost ? 'warn' : 'item' });
     game.quests.check();
     game.requestAutosave();
+  }
+
+  private takeHalf(t: NonNullable<OutpostState['transit']>) {
+    for (const k of Object.keys(t.items)) t.items[k] = Math.floor(t.items[k] / 2);
+    t.lost = true;
+    t.stage = 'done';
+    const c = this.game.state.counters;
+    c['cargo:raided'] = (c['cargo:raided'] ?? 0) + 1;
+  }
+
+  /** Where an outpost's cargo boat is right now (null when it is not sailing). */
+  cargoPosition(island: OutpostIsland): THREE.Vector3 | null {
+    const o = this.all[island];
+    const r = o?.transit ? this.route(island) : null;
+    if (!o?.transit || !r) return null;
+    return this.posOnRoute(r, (o.transit.t / o.transit.total) * r.length).pos;
+  }
+
+  /** The escort sank the raider: the cargo is safe. */
+  raidDefeated(island: OutpostIsland) {
+    const t = this.all[island]?.transit;
+    if (!t || t.stage !== 'fight') return;
+    t.raided = false;
+    t.stage = 'done';
+    const c = this.game.state.counters;
+    c['cargo:defended'] = (c['cargo:defended'] ?? 0) + 1;
+    this.game.events.emit('banner', { title: '화물선을 지켜냈다', subtitle: `${OUTPOST_ISLAND_NAME[island]} 개척지의 화물이 무사히 고향으로 간다`, kind: 'region' });
+    this.game.quests.check();
+  }
+
+  /** Halfway home, the pirates strike: an escort with a cannon can fight them off, otherwise half the cargo is lost. */
+  private raidCheck(island: OutpostIsland, o: OutpostState, at: THREE.Vector3) {
+    const game = this.game;
+    const t = o.transit!;
+    if (!t.raided || t.stage === 'done' || t.stage === undefined) return;
+    const P = game.pirateShips;
+    if (t.stage === 'pending' && t.t / t.total >= 0.5) {
+      const B = game.boats;
+      const escort = B.onBoard && !!game.state.boatCannon && Math.hypot(B.group.position.x - at.x, B.group.position.z - at.z) < 140;
+      if (escort && P.spawnRaider(at.x, at.z, island)) {
+        t.stage = 'fight';
+        game.events.emit('banner', { title: '해적선이 화물선을 노린다', subtitle: '화물선에 닿기 전에 격침하자', kind: 'boss' });
+      } else {
+        this.takeHalf(t);
+        game.particles.burst(at.clone().setY(1.5), 0x4a4440, 30, 4, 0.3);
+        game.events.emit('notify', { text: `해적이 ${OUTPOST_ISLAND_NAME[island]} 화물선을 습격해 짐 절반을 빼앗아 갔다! (화물선을 호위하면 막을 수 있다)`, kind: 'warn' });
+      }
+    } else if (t.stage === 'fight') {
+      // the raider caught the cargo boat
+      const raider = P.ships.find((s) => s.raidOf === island && s.sinking === 0);
+      if (raider && Math.hypot(raider.x - at.x, raider.z - at.z) < 9) {
+        this.takeHalf(t);
+        raider.raidOf = null; // now it hunts you
+        game.particles.burst(at.clone().setY(1.5), 0x4a4440, 30, 4, 0.3);
+        game.events.emit('notify', { text: '해적선이 화물선을 덮쳤다! 짐 절반을 빼앗겼다', kind: 'warn' });
+      } else if (!raider && t.stage === 'fight') t.stage = 'done';
+    }
   }
 
   // ── visuals ─────────────────────────────────────────────
@@ -313,15 +382,19 @@ export class OutpostSystem {
     const hall = this.hall(island);
     if (!hall) return;
     const o = this.state(island);
+    const rot = hall.state.rot;
+    const local = (lx: number, lz: number) => new THREE.Vector3(hall.state.x + lx * Math.cos(rot) + lz * Math.sin(rot), 0, hall.state.z - lx * Math.sin(rot) + lz * Math.cos(rot));
+    const porch = local(0, 3.4);
+    porch.y = Math.max(this.game.terrain.heightAt(porch.x, porch.z), hall.state.y);
     o.workers.forEach((w, i) => {
       const model = new CharacterModel({ shirt: [0x8a6a3a, 0x5a7a4a, 0x6a5a8a][i % 3], cape: false, skin: 0xd8a888 });
-      const a = hall.state.rot + Math.PI * 0.75 + i * 0.9;
-      const x = hall.state.x + Math.cos(a) * 5;
-      const z = hall.state.z + Math.sin(a) * 5;
-      model.root.position.set(x, game.terrain.heightAt(x, z), z);
-      model.root.rotation.y = Math.atan2(hall.state.x - x, hall.state.z - z);
+      // work spots spread around the hall, clear of the building
+      const a = rot + Math.PI * 0.6 + i * 1.15;
+      const spot = new THREE.Vector3(hall.state.x + Math.cos(a) * 8, 0, hall.state.z + Math.sin(a) * 8);
+      spot.y = game.terrain.heightAt(spot.x, spot.z);
+      model.root.position.copy(spot);
       game.scene.add(model.root);
-      v!.workers.push({ model, x, z, phase: i * 1.7 });
+      v!.workers.push({ model, spot, porch: porch.clone().add(new THREE.Vector3((i - 1) * 0.9, 0, 0)), phase: i * 3.1 + w.id * 0.37 });
     });
   }
 
@@ -335,6 +408,30 @@ export class OutpostSystem {
     this.routes.clear();
     this.lastHour = -1;
     for (const k of ['ember', 'frost', 'coral'] as OutpostIsland[]) if (this.all[k] || this.hall(k)) this.rebuildVisual(k);
+  }
+
+  private animateWorker(island: OutpostIsland, w: Worker, dt: number) {
+    const C = WORK_CYCLE;
+    const period = C.work + C.walk * 2 + C.rest;
+    w.phase += dt;
+    const t = w.phase % period;
+    const root = w.model.root;
+    const tool = island === 'coral' ? null : island === 'ember' ? 'pickaxe' : 'axe';
+    const walk = (from: THREE.Vector3, to: THREE.Vector3, k: number) => {
+      root.position.lerpVectors(from, to, k);
+      root.position.y = Math.max(this.game.terrain.heightAt(root.position.x, root.position.z), from.y + (to.y - from.y) * k);
+      root.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+      w.model.update(dt, { state: 'move', speed: from.distanceTo(to) / C.walk, run: false, t: 0, combo: 0, tool: null });
+    };
+    if (t < C.work) {
+      root.position.copy(w.spot);
+      root.rotation.y = Math.atan2(w.spot.x - w.porch.x, w.spot.z - w.porch.z);
+      w.model.update(dt, { state: island === 'coral' ? 'pick' : 'gather', speed: 0, run: false, t: (t * 0.8) % 1, combo: 0, tool });
+    } else if (t < C.work + C.walk) walk(w.spot, w.porch, (t - C.work) / C.walk);
+    else if (t < C.work + C.walk + C.rest) {
+      root.position.copy(w.porch);
+      w.model.update(dt, { state: 'idle', speed: 0, run: false, t: 0, combo: 0, tool: null });
+    } else walk(w.porch, w.spot, (t - C.work - C.walk - C.rest) / C.walk);
   }
 
   /** The cargo boat's position (map marker). */
@@ -374,20 +471,17 @@ export class OutpostSystem {
             for (const [id, n] of Object.entries(o.transit.items)) o.stock[id] = (o.stock[id] ?? 0) + n;
             o.transit = null;
           }
-        } else if (v) {
+        } else {
           const p = this.posOnRoute(r, (o.transit.t / o.transit.total) * r.length);
+          this.raidCheck(island, o, p.pos);
+          if (!v) continue;
           v.boat.visible = !game.inDungeon;
           v.boat.position.set(p.pos.x, WORLD.waterLevel - 0.1 + Math.sin(o.transit.t * 1.3) * 0.06, p.pos.z);
           v.boat.rotation.y = p.yaw;
         }
       } else if (v) v.boat.visible = false;
       // settlers at work
-      if (v)
-        for (const w of v.workers) {
-          w.phase += dt;
-          const k = (w.phase % 6) / 6;
-          w.model.update(dt, { state: k < 0.6 ? (island === 'coral' ? 'pick' : 'gather') : 'idle', speed: 0, run: false, t: (w.phase * 0.8) % 1, combo: 0, tool: island === 'coral' ? null : island === 'ember' ? 'pickaxe' : 'axe' });
-        }
+      if (v) for (const w of v.workers) this.animateWorker(island, w, dt);
     }
     this.lastHour = hour;
   }

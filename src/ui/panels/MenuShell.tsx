@@ -15,6 +15,7 @@ import { rank } from '../../game/systems/Stats';
 import { MAP_REGION } from '../../game/config';
 import { JOBS, JOB_ORDER, TIERS, MARKET_STOCK, FOOD_VALUE, type JobId } from '../../game/data/village';
 import { CivTab } from './CivTab';
+import { OUTPOST, OUTPOST_ISLAND_NAME, type OutpostIsland } from '../../game/data/outposts';
 
 const TABS: { id: MenuTab; name: string; key: string }[] = [
   { id: 'inventory', name: '인벤토리', key: 'Tab' },
@@ -631,6 +632,48 @@ function moodIcon(h: number) {
   return h >= 70 ? '😊' : h >= 40 ? '🙂' : h >= 20 ? '😟' : '😢';
 }
 
+/** Outposts on the other islands, seen from the home village. */
+function OutpostSummary() {
+  const game = useGame();
+  const O = game.outposts;
+  const isles = (['ember', 'frost', 'coral'] as OutpostIsland[]).filter((k) => O.hall(k) || (game.state.outposts?.[k]?.workers.length ?? 0) > 0);
+  const known = game.state.knownBuildables.includes('outpost_hall');
+  if (!known && isles.length === 0) return null;
+  const dock = O.homeDock();
+  return (
+    <>
+      <div className="list-head">개척지</div>
+      {isles.length === 0 && <p className="muted small">다른 섬에 개척 본부를 세우면 주민을 보내 그 섬의 특산물을 생산할 수 있습니다.</p>}
+      {isles.map((k) => {
+        const o = O.state(k);
+        const top = Object.entries(o.stock)
+          .filter(([, n]) => n > 0)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3);
+        const t = o.transit;
+        return (
+          <div key={k} className="outpost-row">
+            <b>{OUTPOST_ISLAND_NAME[k]}</b>
+            <small className="muted">
+              개척민 {o.workers.length}/{OUTPOST.maxWorkers} · 창고 {O.stockTotal(o)}/{OUTPOST.stockCap}
+              {!O.hall(k) && ' · 본부가 없음'}
+            </small>
+            <div className="outpost-stock">
+              {top.map(([id, n]) => (
+                <span key={id} title={ITEMS[id]?.name}>
+                  <ItemIcon id={id} size={18} />
+                  {n}
+                </span>
+              ))}
+            </div>
+            <small>{t ? `⛵ 화물선 항해 중 ${Math.round((t.t / t.total) * 100)}%${t.stage === 'fight' ? ' · 해적과 교전 중!' : t.lost ? ' · 습격당함' : ''}` : dock ? `다음 화물선: 아침 ${OUTPOST.cargoHour}시` : '고향 섬에 선착장이 없어 화물선이 다니지 않음'}</small>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 function VillageTab() {
   const game = useGame();
   const S = game.settlement;
@@ -804,6 +847,7 @@ function VillageTab() {
               </div>
             </>
           )}
+          <OutpostSummary />
           <div className="list-head">성장 단계</div>
           {TIERS.map((t) => (
             <div key={t.level} className={`tier-row ${st.tier >= t.level ? 'done' : ''}`}>

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { DIG, TREASURES, TREASURE_BY_ID, type TreasureDef } from '../data/treasures';
 import { ITEMS } from '../data/items';
+import { createChest } from '../world/props';
+import { glowTexture } from '../world/textures';
+import { disposeObject } from './PirateShips';
 import type { Game } from '../Game';
 
 /**
@@ -10,9 +13,22 @@ import type { Game } from '../Game';
 export class TreasureSystem {
   private marker = new THREE.Group();
   private dig: { t: number; x: number; z: number } | null = null;
+  private xMat: THREE.MeshBasicMaterial;
+  /** a column of light over the X so it can be found from afar */
+  private beam: THREE.Mesh;
+  /** the dug-up chest rising from the ground */
+  private reveal: { chest: THREE.Group; lid: THREE.Object3D; glow: THREE.Sprite; t: number; y: number } | null = null;
+  private time = 0;
 
   constructor(private game: Game) {
     const mat = new THREE.MeshBasicMaterial({ color: 0xc8281e, transparent: true, opacity: 0.85, depthWrite: false });
+    this.xMat = mat;
+    this.beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.8, 46, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+    );
+    this.beam.position.y = 23;
+    this.marker.add(this.beam);
     for (const r of [Math.PI / 4, -Math.PI / 4]) {
       const bar = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.45), mat);
       bar.rotation.set(-Math.PI / 2, 0, r);
@@ -43,6 +59,8 @@ export class TreasureSystem {
   /** Called after loading a save. */
   refresh() {
     this.dig = null;
+    this.game.player.pose = null;
+    this.clearReveal();
     const t = this.active;
     this.marker.visible = !!t;
     if (t) this.marker.position.set(t.x, this.game.terrain.heightAt(t.x, t.z) + 0.06, t.z);
@@ -90,26 +108,83 @@ export class TreasureSystem {
     }
     const p = game.player.body.pos;
     this.dig = { t: DIG.time, x: p.x, z: p.z };
+    const t = this.active;
+    if (t) game.player.yaw = Math.atan2(t.x - p.x, t.z - p.z);
+    game.player.pose = 'dig';
     game.events.emit('notify', { text: '삽으로 땅을 판다… (움직이면 멈춘다)', kind: 'info' });
   }
 
+  private stopDig() {
+    this.dig = null;
+    this.game.player.pose = null;
+  }
+
+  /** The chest pops out of the hole and opens. */
+  private showChest(x: number, z: number) {
+    const game = this.game;
+    this.clearReveal();
+    const chest = createChest(0x6a4a2a);
+    const y = game.terrain.heightAt(x, z);
+    chest.position.set(x, y - 0.9, z);
+    chest.rotation.y = game.player.yaw + Math.PI;
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd27a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.set(3, 3, 1);
+    glow.position.y = 0.8;
+    chest.add(glow);
+    game.scene.add(chest);
+    this.reveal = { chest, lid: chest.children[3], glow, t: 0, y };
+  }
+
+  private clearReveal() {
+    if (!this.reveal) return;
+    this.game.scene.remove(this.reveal.chest);
+    disposeObject(this.reveal.chest);
+    (this.reveal.glow.material as THREE.Material).dispose();
+    this.reveal = null;
+  }
+
+  /** The chest that was just dug up (tests / UI). */
+  get revealed(): THREE.Group | null {
+    return this.reveal?.chest ?? null;
+  }
+
   update(dt: number) {
+    this.time += dt;
+    const game = this.game;
+    if (this.marker.visible) {
+      this.xMat.opacity = 0.6 + Math.sin(this.time * 3) * 0.25;
+      const pp = game.player.body.pos;
+      const near = Math.hypot(pp.x - this.marker.position.x, pp.z - this.marker.position.z);
+      // the beam fades out when you stand on the spot
+      (this.beam.material as THREE.MeshBasicMaterial).opacity = Math.min(0.2, Math.max(0.04, (near - 4) / 60)) * (0.8 + Math.sin(this.time * 2) * 0.2);
+    }
+    const r = this.reveal;
+    if (r) {
+      r.t += dt;
+      const rise = Math.min(1, r.t / 0.8);
+      r.chest.position.y = r.y - 0.9 + (1 - (1 - rise) * (1 - rise)) * 0.9;
+      r.lid.rotation.x = -Math.min(1, Math.max(0, (r.t - 0.9) / 0.5)) * 1.1;
+      (r.glow.material as THREE.SpriteMaterial).opacity = Math.min(0.8, Math.max(0, r.t - 0.9)) * (r.t > 7 ? Math.max(0, 8 - r.t) : 1);
+      if (r.t > 8) this.clearReveal();
+    }
     const d = this.dig;
     if (!d) return;
-    const game = this.game;
     const p = game.player.body.pos;
     if (game.player.dead || Math.hypot(p.x - d.x, p.z - d.z) > 1.2) {
-      this.dig = null;
+      this.stopDig();
       game.events.emit('notify', { text: '파던 것을 멈췄다', kind: 'info' });
       return;
     }
     d.t -= dt;
-    if (Math.random() < dt * 6) {
-      game.particles.burst(new THREE.Vector3(d.x, game.terrain.heightAt(d.x, d.z) + 0.3, d.z), 0x8a7050, 6, 2.5, 0.1);
-      game.audio.play('pick', 0.35);
+    if (Math.random() < dt * 5) {
+      const t0 = this.active;
+      const hx = t0 ? t0.x : d.x;
+      const hz = t0 ? t0.z : d.z;
+      game.particles.burst(new THREE.Vector3(hx, game.terrain.heightAt(hx, hz) + 0.3, hz), 0x8a7050, 7, 2.5, 0.1);
+      game.audio.play('dig', 0.5);
     }
     if (d.t > 0) return;
-    this.dig = null;
+    this.stopDig();
     const t = this.active;
     if (!t) return;
     const st = this.st;
@@ -118,6 +193,7 @@ export class TreasureSystem {
     this.refresh();
     for (const it of t.loot) game.giveItem(it.item, it.qty, 'loot');
     const at = new THREE.Vector3(t.x, game.terrain.heightAt(t.x, t.z) + 0.5, t.z);
+    this.showChest(t.x, t.z);
     game.particles.rise(at, 0xffd27a, 36, 1.2);
     game.audio.play('discover');
     const c = game.state.counters;

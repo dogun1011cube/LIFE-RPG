@@ -19,6 +19,9 @@ export class Player {
   readonly body: Body = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), radius: PLAYER.radius, height: PLAYER.height, stepHeight: PLAYER.stepHeight, grounded: false };
   yaw = 0;
   action: PlayerAction = 'none';
+  /** a held pose set by a system (digging for treasure) while no action plays */
+  pose: 'dig' | null = null;
+  private poseTime = 0;
   actionTime = 0;
   actionDur = 0;
   combo = 0;
@@ -466,12 +469,16 @@ export class Player {
     else if (this.action === 'spin') anim = 'spin';
     else if (this.action === 'dash') anim = 'dash';
     else if (this.action === 'cast') anim = 'cast';
+    else if (this.pose === 'dig' && hs < 0.3) anim = 'gather';
     else if (this.swimming) anim = 'swim';
     else if (!this.body.grounded && Math.abs(this.body.vel.y) > 1.5) anim = 'air';
     else if (hs > 0.3) anim = 'move';
     else anim = 'idle';
-    const tool = this.action === 'gather' && this.gatherNode ? (NODES[this.gatherNode.type].tool as 'axe' | 'pickaxe') : null;
-    this.model.update(dt, { state: anim, speed: hs, run: this.running, t: this.actionDur > 0 ? Math.min(1, this.actionTime / this.actionDur) : 0, combo: this.combo, tool: tool && this.bestTool(tool) ? tool : null });
+    const digging = this.pose === 'dig' && this.action === 'none' && anim === 'gather';
+    this.poseTime = digging ? this.poseTime + dt : 0;
+    const tool = digging ? 'pickaxe' : this.action === 'gather' && this.gatherNode ? (NODES[this.gatherNode.type].tool as 'axe' | 'pickaxe') : null;
+    const animT = digging ? (this.poseTime * 1.3) % 1 : this.actionDur > 0 ? Math.min(1, this.actionTime / this.actionDur) : 0;
+    this.model.update(dt, { state: anim, speed: hs, run: this.running, t: animT, combo: this.combo, tool: digging ? 'pickaxe' : tool && this.bestTool(tool) ? tool : null });
     this.model.root.position.copy(this.body.pos);
     const cur = this.model.root.rotation.y;
     this.model.root.rotation.y = cur + angleDiff(cur, this.yaw) * Math.min(1, dt * 20);

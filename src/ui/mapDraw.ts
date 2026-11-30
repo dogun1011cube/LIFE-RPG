@@ -2,6 +2,7 @@ import { MAP_REGION } from '../game/config';
 import { LOCATIONS } from '../game/data/locations';
 import { EXPLORE_RES } from '../game/systems/Discovery';
 import type { Game } from '../game/Game';
+import { ISLAND_NAME, type WeatherIsland } from '../game/world/Weather';
 
 let fogCanvas: HTMLCanvasElement | null = null;
 let fogData: ImageData | null = null;
@@ -207,6 +208,27 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, game: Game, cx: numb
     ctx.arc(x, y, 4.5 * s, 0, Math.PI * 2);
     ctx.fill();
     if (opts.labels) ctx.fillText('해풍 상단', x, y - 8 * s);
+  }
+  // the sea chart (zoomed out): island names and the weather on each island you have seen
+  if (opts.labels && span >= 700) {
+    ctx.save();
+    for (const isl of game.terrain.islands) {
+      const id = isl.style as WeatherIsland;
+      if (!game.discovery.isExplored(isl.cx, isl.cz) && !LOCATIONS.some((l) => game.terrain.islandId(l.x, l.z) === id && st.discovered.includes(l.id))) continue;
+      // one line just above the island, clear of the place names on its shore
+      const x = toX(isl.cx);
+      const y = toY(isl.cz - isl.half) + 2 * s;
+      const w = game.weather.infoAt(id);
+      const text = `${ISLAND_NAME[id]} · ${w.icon} ${w.name}`;
+      ctx.font = `bold ${Math.round(12 * s)}px "Noto Sans KR", sans-serif`;
+      const tw = ctx.measureText(text).width;
+      ctx.fillStyle = 'rgba(10, 18, 28, 0.62)';
+      ctx.fillRect(x - tw / 2 - 5, y - 12 * s, tw + 10, 16 * s);
+      ctx.fillStyle = '#ffe9b8';
+      ctx.fillText(text, x, y);
+    }
+    ctx.restore();
+    ctx.font = `${Math.round(11 * s)}px "Noto Sans KR", sans-serif`;
   }
   // outposts and their cargo boats
   for (const isl of game.outposts.active()) {

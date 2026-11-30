@@ -28,6 +28,13 @@ export class SeaSerpentSystem {
   private bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e3a3a, roughness: 0.4, metalness: 0.2, emissive: 0x0a2a2a, emissiveIntensity: 0.4 });
   private finMat = new THREE.MeshStandardMaterial({ color: 0x3a6a5a, roughness: 0.5 });
   private warned = false;
+  // shared by every serpent (nothing is allocated per attack except the ring's own material)
+  private finGeo = new THREE.ConeGeometry(0.22, 0.9, 4);
+  private headGeo = new THREE.SphereGeometry(0.7, 10, 8);
+  private eyeGeo = new THREE.SphereGeometry(0.1, 6, 4);
+  private eyeMat = new THREE.MeshStandardMaterial({ color: 0xffe07a, emissive: 0xffc04a, emissiveIntensity: 1.5 });
+  private ringGeo = new THREE.PlaneGeometry(8, 8);
+  private ringMat = new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0x2a6a6a, transparent: true, depthWrite: false, opacity: 0.85 });
 
   constructor(private game: Game) {
     // an arch of the serpent's body breaking the surface
@@ -55,11 +62,14 @@ export class SeaSerpentSystem {
     return true;
   }
 
+  private remove(a: Attack) {
+    this.game.scene.remove(a.ring);
+    (a.ring.material as THREE.Material).dispose();
+    if (a.body) this.game.scene.remove(a.body);
+  }
+
   clear() {
-    for (const a of this.attacks) {
-      this.game.scene.remove(a.ring);
-      if (a.body) this.game.scene.remove(a.body);
-    }
+    for (const a of this.attacks) this.remove(a);
     this.attacks = [];
     this.timer = 10;
   }
@@ -72,7 +82,7 @@ export class SeaSerpentSystem {
     const lead = B.speed * WARN;
     const x = g.x + Math.sin(yaw) * lead + (Math.random() - 0.5) * 3;
     const z = g.z + Math.cos(yaw) * lead + (Math.random() - 0.5) * 3;
-    const ring = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0x2a6a6a, transparent: true, depthWrite: false, opacity: 0.85 }));
+    const ring = new THREE.Mesh(this.ringGeo, this.ringMat.clone());
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(x, WORLD.waterLevel + 0.05, z);
     ring.renderOrder = 2;
@@ -92,17 +102,16 @@ export class SeaSerpentSystem {
     g.add(body);
     for (let i = 2; i < 15; i += 2) {
       const a = (i / 16) * Math.PI;
-      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.9, 4), this.finMat);
+      const fin = new THREE.Mesh(this.finGeo, this.finMat);
       fin.position.set(Math.cos(a) * 3.2, Math.sin(a) * 3.6 + 0.5, 0);
       fin.rotation.z = a - Math.PI / 2;
       g.add(fin);
     }
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), this.bodyMat);
+    const head = new THREE.Mesh(this.headGeo, this.bodyMat);
     head.scale.set(1, 0.8, 1.4);
     head.position.set(3.2, 0.2, 0);
-    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffe07a, emissive: 0xffc04a, emissiveIntensity: 1.5 });
     for (const zz of [-0.35, 0.35]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), eyeMat);
+      const eye = new THREE.Mesh(this.eyeGeo, this.eyeMat);
       eye.position.set(3.6, 0.45, zz);
       g.add(eye);
     }
@@ -130,7 +139,7 @@ export class SeaSerpentSystem {
         a.body.position.set(a.x, -4, a.z);
         a.body.rotation.y = a.yaw;
         game.scene.add(a.body);
-        game.particles.burst(new THREE.Vector3(a.x, 0.4, a.z), 0xcfeeff, 30, 6, 0.12);
+        game.pirateShips.splash(a.x, a.z, 1.6);
         game.audio.play('slam', 0.7);
       }
       if (a.body) {
@@ -152,8 +161,7 @@ export class SeaSerpentSystem {
           }
         }
         if (k >= 1) {
-          game.scene.remove(a.body);
-          game.scene.remove(a.ring);
+          this.remove(a);
           this.attacks.splice(i, 1);
         }
       }

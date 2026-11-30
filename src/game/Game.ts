@@ -957,8 +957,10 @@ export class Game {
       case 'civ':
         return { label: '연구소 (문명)', key: 'E', kind: 'piece', run: () => this.openMenu('civ') };
       case 'outpost':
+        const oi = this.outposts.islandOf(piece);
+        const os = oi ? this.outposts.state(oi) : null;
         return {
-          label: '개척 본부',
+          label: os ? `개척 본부 · 개척민 ${os.workers.length} · 창고 ${this.outposts.stockTotal(os)}` : '개척 본부',
           key: 'E',
           kind: 'piece',
           run: () => {

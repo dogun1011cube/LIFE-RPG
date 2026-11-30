@@ -2,13 +2,19 @@ import * as THREE from 'three';
 import { CORAL_ISLE, MAP_REGION, WORLD } from '../config';
 import { BOAT_CANNON, PIRATE_SHIP } from '../data/pirates';
 import { buildPirateShip, type PirateShipModel } from '../entities/ShipModels';
+import { buildEnemyRig, type EnemyAnim, type EnemyRig } from '../entities/EnemyModels';
 import { Inv } from './Inventory';
 import { ringTexture } from '../world/textures';
+import type { OutpostIsland } from '../data/outposts';
 import type { Game } from '../Game';
 
 const G = 14; // cannonball gravity
 const SHIP_HALF = 7; // half length (hit test along the keel)
 const SHIP_R = 3.2;
+const ASSIST_CONE = 0.35; // radians either side of the camera where range assist locks on
+const ASSIST_RANGE = 95;
+const FREE_VY = 9; // elevation of an unassisted shot (lands ~44 m ahead)
+const SPLASH_POOL = 10;
 
 interface Ship {
   model: PirateShipModel;
@@ -21,6 +27,12 @@ interface Ship {
   sinking: number; // >0 while going down
   flash: number;
   turnSign: number;
+  /** hull materials (hit flash) */
+  mats: THREE.MeshStandardMaterial[];
+  crew: EnemyRig[];
+  smoke: number;
+  /** a raider sent after an outpost's cargo boat */
+  raidOf: OutpostIsland | null;
 }
 
 interface Shot {
@@ -42,33 +54,102 @@ interface Crate {
   age: number;
 }
 
+interface Splash {
+  mesh: THREE.Mesh;
+  t: number;
+  size: number;
+}
+
+export interface CannonAim {
+  yaw: number;
+  vy: number;
+  /** where the ball comes down on the water */
+  target: THREE.Vector3;
+  /** range assist has locked onto a ship */
+  locked: boolean;
+}
+
+/** Free a model's geometries and materials (textures are shared and cached, so they stay). */
+export function disposeObject(o: THREE.Object3D) {
+  o.traverse((c) => {
+    const m = c as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.geometry?.dispose();
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    for (const x of mats) x?.dispose();
+  });
+}
+
 /**
  * Pirate ships in the waters around the coral isle. They hunt your boat, turn broadside and fire volleys
  * (the splashes are telegraphed — steer out of the rings). Mount a cannon on your boat to fight back:
- * left click while sailing fires a cannonball where the camera looks. A sunk ship leaves a floating crate.
+ * left click while sailing fires a cannonball where the camera looks — a marker on the water shows where it
+ * will land, and it locks onto a ship near the line of fire. A sunk ship leaves a floating crate.
  */
 export class PirateShipSystem {
   readonly ships: Ship[] = [];
   private shots: Shot[] = [];
   readonly crates: Crate[] = [];
+  private splashes: Splash[] = [];
   private spawnCooldown = 20;
   private cannonCooldown = 0;
   private ballGeo = new THREE.SphereGeometry(0.28, 10, 8);
   private ballMat = new THREE.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.4, metalness: 0.6 });
   private crateMat = new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.9 });
+  private crateGeo = new THREE.BoxGeometry(1.1, 0.8, 1.1);
+  private bandGeo = new THREE.BoxGeometry(1.15, 0.12, 1.15);
+  private ringGeo = new THREE.PlaneGeometry(1, 1);
+  private ringMat = new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0xffa040, transparent: true, depthWrite: false, opacity: 0.85 });
+  /** the cannon's landing marker */
+  readonly aimMarker: THREE.Mesh;
+  private aimMat = new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.7 });
+  private crewAnim: EnemyAnim = { state: 'idle', stateTime: 0, progress: 0, speed: 0, attackKind: '', time: 0, phase: 1 };
 
-  constructor(private game: Game) {}
+  constructor(private game: Game) {
+    this.aimMarker = new THREE.Mesh(this.ringGeo, this.aimMat);
+    this.aimMarker.rotation.x = -Math.PI / 2;
+    this.aimMarker.scale.setScalar(BOAT_CANNON.splash * 2);
+    this.aimMarker.renderOrder = 2;
+    this.aimMarker.visible = false;
+    game.scene.add(this.aimMarker);
+    // pooled water spouts
+    const spoutGeo = new THREE.CylinderGeometry(0.35, 1.1, 1, 10, 1, true);
+    spoutGeo.translate(0, 0.5, 0);
+    for (let i = 0; i < SPLASH_POOL; i++) {
+      const mesh = new THREE.Mesh(spoutGeo, new THREE.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      mesh.visible = false;
+      game.scene.add(mesh);
+      this.splashes.push({ mesh, t: 1, size: 1 });
+    }
+  }
+
+  private removeShip(i: number) {
+    const s = this.ships[i];
+    this.game.scene.remove(s.model.group);
+    disposeObject(s.model.group);
+    this.ships.splice(i, 1);
+  }
+
+  private removeShot(i: number) {
+    const s = this.shots[i];
+    this.game.scene.remove(s.mesh);
+    if (s.ring) {
+      this.game.scene.remove(s.ring);
+      (s.ring.material as THREE.Material).dispose(); // a per-ring clone (its own opacity)
+    }
+    this.shots.splice(i, 1);
+  }
 
   clear() {
-    for (const s of this.ships) this.game.scene.remove(s.model.group);
-    for (const s of this.shots) {
-      this.game.scene.remove(s.mesh);
-      if (s.ring) this.game.scene.remove(s.ring);
-    }
+    while (this.ships.length) this.removeShip(this.ships.length - 1);
+    while (this.shots.length) this.removeShot(this.shots.length - 1);
     for (const c of this.crates) this.game.scene.remove(c.mesh);
-    this.ships.length = 0;
-    this.shots = [];
     this.crates.length = 0;
+    for (const s of this.splashes) {
+      s.t = 1;
+      s.mesh.visible = false;
+    }
+    this.aimMarker.visible = false;
     this.spawnCooldown = 20;
   }
 
@@ -77,8 +158,33 @@ export class PirateShipSystem {
     return Math.hypot(x - CORAL_ISLE.cx, z - CORAL_ISLE.cz) < PIRATE_SHIP.range && Math.hypot(x, z) > PIRATE_SHIP.minFromHome;
   }
 
-  /** Spawn a pirate ship somewhere out of sight, heading for the player (also used by tests). */
-  spawnNear(x: number, z: number, dist = 120): boolean {
+  private makeShip(x: number, z: number, yaw: number, raidOf: OutpostIsland | null): Ship {
+    const model = buildPirateShip();
+    const mats: THREE.MeshStandardMaterial[] = [];
+    model.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m && m.isMeshStandardMaterial && m.map && !mats.includes(m)) mats.push(m);
+    });
+    // a few pirates on deck
+    const crew: EnemyRig[] = [];
+    for (const [cx, cz, kind] of [
+      [0.8, 1.5, 'pirate'],
+      [-0.9, -1.2, 'gunner'],
+      [0, -5.4, 'pirate'],
+    ] as const) {
+      const rig = buildEnemyRig(kind, 1);
+      rig.root.position.set(cx, kind === 'pirate' && cz < -4 ? 3.4 : 1.75, cz);
+      rig.root.rotation.y = cx > 0 ? Math.PI / 2 : -Math.PI / 2;
+      model.group.add(rig.root);
+      crew.push(rig);
+    }
+    model.group.position.set(x, -0.2, z);
+    model.group.rotation.y = yaw;
+    this.game.scene.add(model.group);
+    return { model, x, z, yaw, speed: 0, hp: PIRATE_SHIP.hp, reload: 3, sinking: 0, flash: 0, turnSign: Math.random() < 0.5 ? 1 : -1, mats, crew, smoke: 0, raidOf };
+  }
+
+  private findSpot(x: number, z: number, dist: number): { x: number; z: number } | null {
     const T = this.game.terrain;
     for (let k = 0; k < 24; k++) {
       const a = Math.random() * Math.PI * 2;
@@ -87,19 +193,61 @@ export class PirateShipSystem {
       if (T.heightAt(sx, sz) > -6 || T.heightAt(sx + 8, sz) > -5 || T.heightAt(sx, sz + 8) > -5) continue;
       const M = MAP_REGION;
       if (Math.abs(sx - M.cx) > M.size / 2 - 40 || Math.abs(sz - M.cz) > M.size / 2 - 40) continue;
-      const model = buildPirateShip();
-      const ship: Ship = { model, x: sx, z: sz, yaw: Math.atan2(x - sx, z - sz), speed: 0, hp: PIRATE_SHIP.hp, reload: 3, sinking: 0, flash: 0, turnSign: Math.random() < 0.5 ? 1 : -1 };
-      model.group.position.set(sx, -0.2, sz);
-      this.game.scene.add(model.group);
-      this.ships.push(ship);
-      const c = this.game.state.counters;
-      c['pirate:ships_seen'] = (c['pirate:ships_seen'] ?? 0) + 1;
-      if (c['pirate:ships_seen'] === 1) this.game.events.emit('banner', { title: '해적선', subtitle: '검은 돛이 다가온다 · 포탄이 떨어질 물결을 피하자', kind: 'boss' });
-      else this.game.events.emit('notify', { text: '⚠ 수평선에 검은 돛이 보인다! 해적선이다', kind: 'warn' });
-      this.game.audio.play('boss', 0.5);
-      return true;
+      return { x: sx, z: sz };
     }
-    return false;
+    return null;
+  }
+
+  /** Spawn a pirate ship somewhere out of sight, heading for the player (also used by tests). */
+  spawnNear(x: number, z: number, dist = 120): boolean {
+    const p = this.findSpot(x, z, dist);
+    if (!p) return false;
+    this.ships.push(this.makeShip(p.x, p.z, Math.atan2(x - p.x, z - p.z), null));
+    const c = this.game.state.counters;
+    c['pirate:ships_seen'] = (c['pirate:ships_seen'] ?? 0) + 1;
+    if (c['pirate:ships_seen'] === 1) this.game.events.emit('banner', { title: '해적선', subtitle: '검은 돛이 다가온다 · 포탄이 떨어질 물결을 피하자', kind: 'boss' });
+    else this.game.events.emit('notify', { text: '⚠ 수평선에 검은 돛이 보인다! 해적선이다', kind: 'warn' });
+    this.game.audio.play('boss', 0.5);
+    return true;
+  }
+
+  /** A raider closing in on an outpost's cargo boat (the escort can sink it to save the cargo). */
+  spawnRaider(x: number, z: number, island: OutpostIsland): boolean {
+    const p = this.findSpot(x, z, 55);
+    if (!p) return false;
+    this.ships.push(this.makeShip(p.x, p.z, Math.atan2(x - p.x, z - p.z), island));
+    this.game.audio.play('boss', 0.5);
+    return true;
+  }
+
+  /** Is a raider still after this outpost's cargo? */
+  raiderAlive(island: OutpostIsland): boolean {
+    return this.ships.some((s) => s.raidOf === island && s.sinking === 0);
+  }
+
+  /** Where the next cannonball would go: range assist locks onto a ship near the line of fire. */
+  aim(): CannonAim {
+    const b = this.game.boats.group.position;
+    const camYaw = this.game.cameraRig.yaw;
+    let best = ASSIST_CONE;
+    let lock: { yaw: number; vy: number; x: number; z: number } | null = null;
+    for (const s of this.ships) {
+      if (s.sinking > 0) continue;
+      const d = Math.hypot(s.x - b.x, s.z - b.z);
+      if (d > ASSIST_RANGE) continue;
+      let off = Math.atan2(s.x - b.x, s.z - b.z) - camYaw;
+      while (off > Math.PI) off -= Math.PI * 2;
+      while (off < -Math.PI) off += Math.PI * 2;
+      if (Math.abs(off) >= best) continue;
+      best = Math.abs(off);
+      const t = d / BOAT_CANNON.speed;
+      const lx = s.x + Math.sin(s.yaw) * s.speed * t;
+      const lz = s.z + Math.cos(s.yaw) * s.speed * t;
+      lock = { yaw: Math.atan2(lx - b.x, lz - b.z), vy: (G * Math.hypot(lx - b.x, lz - b.z)) / BOAT_CANNON.speed / 2, x: lx, z: lz };
+    }
+    if (lock) return { yaw: lock.yaw, vy: lock.vy, target: new THREE.Vector3(lock.x, WORLD.waterLevel, lock.z), locked: true };
+    const range = (BOAT_CANNON.speed * 2 * FREE_VY) / G;
+    return { yaw: camYaw, vy: FREE_VY, target: new THREE.Vector3(b.x + Math.sin(camYaw) * range, WORLD.waterLevel, b.z + Math.cos(camYaw) * range), locked: false };
   }
 
   /** Player: fire the boat cannon where the camera looks. */
@@ -115,35 +263,18 @@ export class PirateShipSystem {
     }
     this.cannonCooldown = BOAT_CANNON.reload;
     const b = game.boats.group.position;
-    let yaw = game.cameraRig.yaw;
-    // range assist: a ship near the line of fire sets the elevation (and a little lead)
-    let vy = 9;
-    let best = 0.35;
-    for (const s of this.ships) {
-      if (s.sinking > 0) continue;
-      const d = Math.hypot(s.x - b.x, s.z - b.z);
-      if (d > 95) continue;
-      let off = Math.atan2(s.x - b.x, s.z - b.z) - yaw;
-      while (off > Math.PI) off -= Math.PI * 2;
-      while (off < -Math.PI) off += Math.PI * 2;
-      if (Math.abs(off) >= best) continue;
-      best = Math.abs(off);
-      const t = d / BOAT_CANNON.speed;
-      const lx = s.x + Math.sin(s.yaw) * s.speed * t;
-      const lz = s.z + Math.cos(s.yaw) * s.speed * t;
-      yaw = Math.atan2(lx - b.x, lz - b.z);
-      vy = (G * Math.hypot(lx - b.x, lz - b.z)) / BOAT_CANNON.speed / 2;
-    }
-    const dir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const a = this.aim();
+    const dir = new THREE.Vector3(Math.sin(a.yaw), 0, Math.cos(a.yaw));
     const pos = new THREE.Vector3(b.x + dir.x * 2.4, 1.1, b.z + dir.z * 2.4);
-    const vel = dir.multiplyScalar(BOAT_CANNON.speed).setY(vy);
+    const vel = dir.multiplyScalar(BOAT_CANNON.speed).setY(a.vy);
     const mesh = new THREE.Mesh(this.ballGeo, this.ballMat);
     mesh.position.copy(pos);
     game.scene.add(mesh);
-    this.shots.push({ mesh, pos, vel, ring: null, target: null, t: 0, total: 3, player: true });
-    game.particles.burst(pos.clone(), 0xd8d0c0, 14, 3, 0.15);
-    game.audio.play('slam', 0.6);
-    game.cameraRig.shake(0.15);
+    this.shots.push({ mesh, pos, vel, ring: null, target: null, t: 0, total: 4, player: true });
+    game.particles.burst(pos.clone(), 0xd8d0c0, 18, 3.5, 0.18);
+    game.particles.burst(pos.clone(), 0xffb04a, 8, 4, 0.08);
+    game.audio.play('cannon', 0.9);
+    game.cameraRig.shake(0.18);
     const c = st.counters;
     c['cannon:fired'] = (c['cannon:fired'] ?? 0) + 1;
     game.bridge.bump();
@@ -166,6 +297,17 @@ export class PirateShipSystem {
     return best;
   }
 
+  /** A spout of water (pooled meshes). */
+  splash(x: number, z: number, size = 1) {
+    const s = this.splashes.reduce((a, b) => (b.t > a.t ? b : a));
+    s.t = 0;
+    s.size = size;
+    s.mesh.position.set(x, WORLD.waterLevel - 0.1, z);
+    s.mesh.visible = true;
+    this.game.particles.burst(new THREE.Vector3(x, 0.4, z), 0xcfeeff, Math.round(16 * size), 4 * size, 0.12);
+    this.game.audio.play('splash', 0.6);
+  }
+
   private volley(s: Ship) {
     const game = this.game;
     const B = game.boats;
@@ -182,7 +324,8 @@ export class PirateShipSystem {
       const tz = bp.z + Math.cos(yaw) * lead + (Math.random() - 0.5) * 7;
       const m = muzzles[k % muzzles.length].clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw).add(new THREE.Vector3(s.x, 0, s.z));
       const target = new THREE.Vector3(tx, WORLD.waterLevel, tz);
-      const ring = new THREE.Mesh(new THREE.PlaneGeometry(PIRATE_SHIP.splash * 2.2, PIRATE_SHIP.splash * 2.2), new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0xffa040, transparent: true, depthWrite: false, opacity: 0.85 }));
+      const ring = new THREE.Mesh(this.ringGeo, this.ringMat.clone());
+      ring.scale.setScalar(PIRATE_SHIP.splash * 2.2);
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(tx, WORLD.waterLevel + 0.06, tz);
       ring.renderOrder = 2;
@@ -192,9 +335,9 @@ export class PirateShipSystem {
       game.scene.add(mesh);
       const t = flight + k * 0.12;
       this.shots.push({ mesh, pos: m.clone(), vel: new THREE.Vector3(), ring, target, t: 0, total: t, player: false });
-      game.particles.burst(m.clone(), 0xd8d0c0, 10, 3, 0.15);
+      game.particles.burst(m.clone(), 0xd8d0c0, 12, 3, 0.18);
     }
-    game.audio.play('slam', 0.5);
+    game.audio.play('cannon', 0.55);
     const c = game.state.counters;
     c['pirate:volleys'] = (c['pirate:volleys'] ?? 0) + 1;
   }
@@ -216,15 +359,14 @@ export class PirateShipSystem {
       game.gainXp(260, '해적선 격침');
       this.spawnCrate(s.x, s.z);
       this.spawnCooldown = PIRATE_SHIP.respawn;
+      if (s.raidOf) game.outposts.raidDefeated(s.raidOf);
       game.quests.check();
     }
   }
 
   private spawnCrate(x: number, z: number) {
     const g = new THREE.Group();
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 1.1), this.crateMat);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 1.15), this.ballMat);
-    g.add(box, band);
+    g.add(new THREE.Mesh(this.crateGeo, this.crateMat), new THREE.Mesh(this.bandGeo, this.ballMat));
     g.position.set(x, 0.1, z);
     this.game.scene.add(g);
     this.crates.push({ mesh: g, x, z, age: 0 });
@@ -250,58 +392,98 @@ export class PirateShipSystem {
 
   update(dt: number) {
     const game = this.game;
-    if (game.inDungeon) return;
     const T = game.terrain;
     const B = game.boats;
     const pp = game.player.body.pos;
-    this.cannonCooldown = Math.max(0, this.cannonCooldown - dt);
-    // spawning: you sail the pirate waters
     const bp = B.group.position;
-    if (B.onBoard && this.ships.length === 0 && this.inPirateWaters(bp.x, bp.z) && T.heightAt(bp.x, bp.z) < -3) {
+    this.cannonCooldown = Math.max(0, this.cannonCooldown - dt);
+    // the landing marker for the boat cannon
+    const showAim = B.onBoard && !!game.state.boatCannon && !game.inDungeon;
+    this.aimMarker.visible = showAim;
+    if (showAim) {
+      const a = this.aim();
+      this.aimMarker.position.set(a.target.x, WORLD.waterLevel + 0.08, a.target.z);
+      this.aimMat.color.setHex(a.locked ? 0xff7a3a : 0xffffff);
+      this.aimMat.opacity = (this.cannonCooldown > 0 ? 0.25 : 0.7) + (a.locked ? Math.sin(game.state.playTime * 8) * 0.15 : 0);
+    }
+    // water spouts
+    for (const s of this.splashes) {
+      if (s.t >= 1) continue;
+      s.t = Math.min(1, s.t + dt * 1.4);
+      const k = s.t;
+      s.mesh.scale.set(s.size * (1 + k * 0.8), s.size * 5 * Math.sin(Math.min(1, k * 1.6) * Math.PI * 0.5) * (1 - k * 0.6), s.size * (1 + k * 0.8));
+      (s.mesh.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - k);
+      if (s.t >= 1) s.mesh.visible = false;
+    }
+    if (game.inDungeon) return;
+    // spawning: you sail the pirate waters
+    if (B.onBoard && !this.ships.some((s) => !s.raidOf) && this.inPirateWaters(bp.x, bp.z) && T.heightAt(bp.x, bp.z) < -3) {
       this.spawnCooldown -= dt;
       if (this.spawnCooldown <= 0) {
         this.spawnCooldown = 30;
         this.spawnNear(bp.x, bp.z);
       }
     }
+    const time = game.state.playTime;
+    this.crewAnim.time = time;
     for (let i = this.ships.length - 1; i >= 0; i--) {
       const s = this.ships[i];
       const g = s.model.group;
+      for (const c of s.crew) c.animate(this.crewAnim, dt);
+      // hit flash and damage smoke / fire
+      s.flash = Math.max(0, s.flash - dt);
+      for (const m of s.mats) {
+        m.emissive.setHex(0xff3010);
+        m.emissiveIntensity = s.flash * 2;
+      }
+      const hpK = s.hp / PIRATE_SHIP.hp;
+      s.smoke -= dt;
+      if (hpK < 0.6 && s.smoke <= 0) {
+        s.smoke = 0.25;
+        const deck = new THREE.Vector3((Math.random() - 0.5) * 2, 2.2, (Math.random() - 0.5) * 6).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw).add(g.position);
+        game.particles.burst(deck, 0x4a4440, 4, 1.5, 0.3);
+        if (hpK < 0.3) game.particles.burst(deck, 0xff7a2a, 5, 2, 0.12);
+      }
       if (s.sinking > 0) {
         s.sinking += dt;
         g.position.y = -0.2 - s.sinking * 1.2;
         g.rotation.set(s.sinking * 0.08, s.yaw, s.sinking * 0.12);
-        if (s.sinking > 7) {
-          game.scene.remove(g);
-          this.ships.splice(i, 1);
-        }
+        if (Math.random() < dt * 6) game.particles.burst(new THREE.Vector3(s.x + (Math.random() - 0.5) * 8, 0.3, s.z + (Math.random() - 0.5) * 8), 0xdff4ff, 6, 2, 0.1);
+        if (s.sinking > 7) this.removeShip(i);
         continue;
       }
-      const dx = bp.x - s.x;
-      const dz = bp.z - s.z;
+      // a raider chases the cargo boat; everyone else hunts the player's boat
+      const prey = s.raidOf ? game.outposts.cargoPosition(s.raidOf) : null;
+      if (s.raidOf && !prey) {
+        // the cargo is gone (arrived or taken): the raider sails off
+        this.removeShip(i);
+        continue;
+      }
+      const tx = prey ? prey.x : bp.x;
+      const tz = prey ? prey.z : bp.z;
+      const dx = tx - s.x;
+      const dz = tz - s.z;
       const dist = Math.hypot(dx, dz);
       const playerDist = Math.hypot(pp.x - s.x, pp.z - s.z);
       // lose interest once you are far away or ashore for long
-      if (playerDist > 300 || (!B.onBoard && playerDist > 160)) {
-        game.scene.remove(g);
-        this.ships.splice(i, 1);
+      if (!s.raidOf && (playerDist > 300 || (!B.onBoard && playerDist > 160))) {
+        this.removeShip(i);
         continue;
       }
-      const toBoat = Math.atan2(dx, dz);
+      const toPrey = Math.atan2(dx, dz);
       let want: number;
-      if (!B.onBoard || dist > 55) want = toBoat;
-      else want = toBoat + (Math.PI / 2) * s.turnSign; // turn broadside and circle
+      if (prey) want = toPrey;
+      else if (!B.onBoard || dist > 55) want = toPrey;
+      else want = toPrey + (Math.PI / 2) * s.turnSign; // turn broadside and circle
       // keep off the shallows: steer away from land ahead
       const ax = s.x + Math.sin(s.yaw) * 16;
       const az = s.z + Math.cos(s.yaw) * 16;
-      if (T.heightAt(ax, az) > -3.5) {
-        want = s.yaw + 1.2 * s.turnSign;
-      }
+      if (T.heightAt(ax, az) > -3.5) want = s.yaw + 1.2 * s.turnSign;
       let dy = want - s.yaw;
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
       s.yaw += Math.max(-0.45 * dt, Math.min(0.45 * dt, dy));
-      const target = dist < 22 && B.onBoard ? PIRATE_SHIP.speed * 0.5 : PIRATE_SHIP.speed;
+      const target = prey ? PIRATE_SHIP.speed * 1.1 : dist < 22 && B.onBoard ? PIRATE_SHIP.speed * 0.5 : PIRATE_SHIP.speed;
       s.speed += (target - s.speed) * Math.min(1, dt * 0.5);
       const nx = s.x + Math.sin(s.yaw) * s.speed * dt;
       const nz = s.z + Math.cos(s.yaw) * s.speed * dt;
@@ -312,13 +494,13 @@ export class PirateShipSystem {
         s.speed *= 0.5;
         s.turnSign *= -1;
       }
-      g.position.set(s.x, -0.2 + Math.sin(game.state.playTime * 1.1 + i) * 0.1, s.z);
-      g.rotation.set(Math.sin(game.state.playTime * 0.8) * 0.02, s.yaw, Math.sin(game.state.playTime * 1.0) * 0.035);
-      s.flash = Math.max(0, s.flash - dt);
-      // broadside volleys at your boat
+      g.position.set(s.x, -0.2 + Math.sin(time * 1.1 + i) * 0.1, s.z);
+      g.rotation.set(Math.sin(time * 0.8) * 0.02, s.yaw, Math.sin(time * 1.0) * 0.035);
+      // broadside volleys at your boat (raiders fire back when you come close)
       s.reload -= dt;
-      if (B.onBoard && dist < 60 && s.reload <= 0) {
-        const off = Math.abs(Math.cos(toBoat - s.yaw)); // 0 = boat exactly abeam
+      const bd = Math.hypot(bp.x - s.x, bp.z - s.z);
+      if (B.onBoard && bd < 60 && s.reload <= 0) {
+        const off = Math.abs(Math.cos(Math.atan2(bp.x - s.x, bp.z - s.z) - s.yaw)); // 0 = boat exactly abeam
         if (off < 0.6) {
           s.reload = PIRATE_SHIP.reload;
           this.volley(s);
@@ -349,13 +531,10 @@ export class PirateShipSystem {
           }
         }
         if (!done && sh.pos.y <= WORLD.waterLevel) {
-          game.particles.burst(sh.pos.clone().setY(0.3), 0xcfeeff, 16, 4, 0.12);
+          this.splash(sh.pos.x, sh.pos.z, 0.9);
           done = true;
         }
-        if (done || sh.t > sh.total) {
-          game.scene.remove(sh.mesh);
-          this.shots.splice(i, 1);
-        }
+        if (done || sh.t > sh.total) this.removeShot(i);
         continue;
       }
       // pirate shot: an arc from the muzzle onto the ring
@@ -365,17 +544,14 @@ export class PirateShipSystem {
       sh.mesh.position.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * 9, from.z + (to.z - from.z) * k);
       (sh.ring!.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.35 * Math.sin(sh.t * 18);
       if (k >= 1) {
-        game.particles.burst(to.clone().setY(0.4), 0xcfeeff, 24, 5, 0.12);
+        this.splash(to.x, to.z, 1.1);
         const c = game.state.counters;
         if (B.onBoard && Math.hypot(bp.x - to.x, bp.z - to.z) < PIRATE_SHIP.splash) {
           c['pirate:hits'] = (c['pirate:hits'] ?? 0) + 1;
           game.damagePlayer(PIRATE_SHIP.shotDamage, to.clone(), { knock: 0, unblockable: true });
           game.cameraRig.shake(0.35);
         } else c['pirate:dodged'] = (c['pirate:dodged'] ?? 0) + 1;
-        game.audio.play('slam', 0.4);
-        game.scene.remove(sh.mesh);
-        game.scene.remove(sh.ring!);
-        this.shots.splice(i, 1);
+        this.removeShot(i);
       }
     }
     // floating crates: sail over them to haul them in

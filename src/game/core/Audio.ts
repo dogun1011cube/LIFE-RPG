@@ -30,7 +30,10 @@ export type SfxName =
   | 'boss'
   | 'bell'
   | 'heal'
-  | 'thunder';
+  | 'thunder'
+  | 'cannon'
+  | 'splash'
+  | 'dig';
 
 export class AudioSys {
   private ctx: AudioContext | null = null;
@@ -270,6 +273,20 @@ export class AudioSys {
         break;
       case 'heal':
         [523, 784, 1046].forEach((f, i) => this.tone(f, 0.4, 'sine', 0.1 * v, i * 0.07));
+        break;
+      case 'cannon':
+        // a deep boom with a sharp crack on top and a rolling tail
+        this.noise(0.08, 0.5 * v, 'highpass', 1800, 900, 0, 0.8);
+        this.tone(62, 0.7, 'sine', 0.5 * v, 0, 28);
+        this.noise(1.1, 0.4 * v, 'lowpass', 700, 70, 0.02, 0.7);
+        break;
+      case 'splash':
+        this.noise(0.5, 0.28 * v, 'bandpass', 1400, 400, 0, 0.8);
+        this.noise(0.25, 0.18 * v, 'lowpass', 500, 150, 0.05);
+        break;
+      case 'dig':
+        this.noise(0.18, 0.22 * v, 'bandpass', 700, 300, 0, 1.2);
+        this.tone(140, 0.08, 'triangle', 0.06 * v, 0.02, 90);
         break;
     }
   }

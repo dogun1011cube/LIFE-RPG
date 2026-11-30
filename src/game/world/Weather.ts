@@ -101,6 +101,7 @@ interface Strike {
 }
 
 const bombGeo = new THREE.IcosahedronGeometry(0.55, 0);
+const strikeRingGeo = new THREE.PlaneGeometry(5, 5);
 const bombMat = new THREE.MeshStandardMaterial({ color: 0xff6a1a, emissive: 0xff4a0a, emissiveIntensity: 2, roughness: 0.6 });
 
 /**
@@ -206,6 +207,11 @@ export class WeatherSystem {
     return INFO_BY_ISLAND[this.local][this.kind];
   }
 
+  /** What an island's own weather looks like there (sea chart). */
+  infoAt(island: WeatherIsland) {
+    return INFO_BY_ISLAND[island][this.islands[island].kind];
+  }
+
   /** Crop growth multiplier (rain waters the fields at home). */
   get growthMult(): number {
     return this.homeRaining ? 1.5 : 1;
@@ -241,7 +247,11 @@ export class WeatherSystem {
     this.rain = t.rain;
     this.fog = t.fog;
     this.lastLocal = null;
-    for (const s of this.strikes) this.game.scene.remove(s.ring);
+    for (const s of this.strikes) {
+      this.game.scene.remove(s.ring);
+      (s.ring.material as THREE.Material).dispose();
+      if (s.bomb) this.game.scene.remove(s.bomb);
+    }
     this.strikes = [];
   }
 
@@ -380,6 +390,7 @@ export class WeatherSystem {
           this.lavaHit(s);
         } else this.hit(s);
         game.scene.remove(s.ring);
+        (s.ring.material as THREE.Material).dispose();
         this.strikes.splice(i, 1);
       }
     }
@@ -408,7 +419,7 @@ export class WeatherSystem {
     const z = pp.z + Math.sin(a) * d;
     if (near && game.terrain.heightAt(x, z) > 0) {
       const y = game.terrain.heightAt(x, z) + 0.08;
-      const ring = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0xcfe0ff, transparent: true, depthWrite: false, opacity: 0.8, toneMapped: false }));
+      const ring = new THREE.Mesh(strikeRingGeo, new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0xcfe0ff, transparent: true, depthWrite: false, opacity: 0.8, toneMapped: false }));
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(x, y, z);
       ring.renderOrder = 2;
@@ -429,7 +440,7 @@ export class WeatherSystem {
     const z = pp.z + Math.sin(a) * d;
     if (game.terrain.heightAt(x, z) < 0) return;
     const y = game.terrain.heightAt(x, z) + 0.08;
-    const ring = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0xff7a3a, transparent: true, depthWrite: false, opacity: 0.8, toneMapped: false }));
+    const ring = new THREE.Mesh(strikeRingGeo, new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0xff7a3a, transparent: true, depthWrite: false, opacity: 0.8, toneMapped: false }));
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(x, y, z);
     ring.renderOrder = 2;

@@ -174,7 +174,17 @@ export interface OutpostState {
   /** day the cargo boat last left */
   cargoDay: number;
   /** cargo on its way home (t: seconds sailed of total) */
-  transit: { items: Record<string, number>; t: number; total: number; raided: boolean } | null;
+  transit: {
+    items: Record<string, number>;
+    t: number;
+    total: number;
+    /** pirates mean to attack this run (decided when it leaves) */
+    raided: boolean;
+    /** pending → (fight: an escort is defending) → done */
+    stage?: 'pending' | 'fight' | 'done';
+    /** half the cargo was taken */
+    lost?: boolean;
+  } | null;
   produced: number;
   delivered: number;
 }
