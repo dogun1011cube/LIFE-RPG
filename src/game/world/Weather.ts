@@ -150,9 +150,11 @@ export class WeatherSystem {
 
   /** Which island's weather the player sees: the island underfoot, or the nearest one at sea. */
   get local(): WeatherIsland {
-    const p = this.game.player?.body.pos;
+    const game = this.game;
+    // underground: the island whose dungeon you are in
+    const p = game.inDungeon && game.activeDungeon ? game.dungeonExterior() : game.player?.body.pos;
     if (!p) return 'home';
-    const T = this.game.terrain;
+    const T = game.terrain;
     const id = T.islandId(p.x, p.z);
     if (id) return id;
     let best: WeatherIsland = 'home';

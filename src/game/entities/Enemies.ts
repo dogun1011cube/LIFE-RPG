@@ -342,6 +342,12 @@ export class EnemyManager {
       const pdx = pp.x - e.body.pos.x;
       const pdz = pp.z - e.body.pos.z;
       const pdist = Math.hypot(pdx, pdz);
+      // an overworld boss left far behind (or after you fell and woke up elsewhere) goes back to sleep
+      if (def.boss && !def.dungeon && e.state !== 'dead' && pdist > 150) {
+        this.removeEnemy(e);
+        game.onBossLeft(def.id);
+        continue;
+      }
       // raiders chase their raid target; everyone else chases the player
       const rt = e.raid && e.state !== 'dead' ? game.defense.targetFor(e, dt) : null;
       const tp = rt ? rt.pos : pp;

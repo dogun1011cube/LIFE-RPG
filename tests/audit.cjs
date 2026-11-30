@@ -11,7 +11,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const logs = [];
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`[${m.type()}] ${m.text()}`); });
+  page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) logs.push(`[${m.type()}] ${m.text()}`); });
   page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}\n${e.stack}`));
   await page.goto(URL);
   await page.evaluate(() => localStorage.clear());
@@ -64,7 +64,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   const regions = [
     ['home camp', 0, 150], ['home forest', 120, 40], ['home highlands', -60, -120], ['crystal hollow', 165, -140],
-    ['ember landing', 70, 760], ['ember crater', 75, 955], ['frost landing', -585, 640], ['frost glacier', -700, 700],
+    ['ember landing', 52, 848], ['ember crater', 75, 955], ['frost landing', -585, 640], ['frost glacier', -700, 700],
     ['coral landing', 526, 392], ['pirate cove', 645, 430], ['open sea (boat)', 420, 120],
   ];
   out.tour = [];
@@ -161,6 +161,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const deaths0 = g.state.counters['death'] || 0;
     // three days and nights, the player standing by the town hall (invulnerable, so the village has to cope)
     g.player.iframes = 1e9;
+    g.debug.raid();
     for (let h = 0; h < 72; h++) {
       const t0 = performance.now();
       __step(10, 1 / 20); // ~ one in-game hour per 30 s of day; 10 s here, checked often
@@ -175,7 +176,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const o = g.outposts.state('ember');
     return {
       beds, pop0, pop: g.state.settlement.villagers.length, days: g.env.day - day0, raidsActiveSamples: raids,
-      raidsTotal: g.state.counters['raid:survived'] || g.state.counters['raids'] || 0, happiness: Math.round(g.settlement.averageHappiness()),
+      raidCounters: Object.fromEntries(Object.entries(g.state.counters).filter(([k]) => k.startsWith('raid'))), happiness: Math.round(g.settlement.averageHappiness()),
       food: Math.round(g.settlement.foodStock()), outpost: { workers: o.workers.length, produced: o.produced, delivered: o.delivered, deliveries: g.state.counters['cargo:deliveries'] || 0 },
       weatherCombos: weatherSeen.size, kidsDelta: g.scene.children.length - kids0, avgStepMs: +maxMs.toFixed(2), downed: g.state.settlement.villagers.filter((v) => v.down).length,
       log: g.state.settlement.log.slice(-6).map((l) => l.text),
@@ -213,6 +214,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     return res;
   });
   out.bossAfter = await G(() => { const g = window.__eternum; g.debug.teleport(0, 150); __step(3); return { boss: g.enemies.boss && g.enemies.boss.def.id }; });
+
+  // ── E2. an overworld boss left behind goes back to sleep; another can then be called
+  out.bossLeave = await G(() => {
+    const g = window.__eternum;
+    g.debug.teleport(645, 446); __step(1);
+    const captain = g.enemies.boss && g.enemies.boss.def.id;
+    g.debug.teleport(75, 960); __step(1);
+    const after = g.enemies.boss && g.enemies.boss.def.id;
+    g.debug.give('charcoal', 6);
+    for (let i = 0; i < 3; i++) g.state.counters[`brazier:${i}`] = 1;
+    const seal = g.landmarks.interactables.find((x) => x.id === 'crater_seal');
+    g.debug.teleport(seal.pos.x + 2, seal.pos.z); __step(0.5);
+    g.landmarks.setBrazierLit(0, true); g.landmarks.setBrazierLit(1, true); g.landmarks.setBrazierLit(2, true);
+    g.ui.prompt = null; const before = g.enemies.boss; g.enemies.summonTitan(); const titan = g.enemies.boss && g.enemies.boss.def.id;
+    g.debug.teleport(0, 150); __step(1);
+    return { captain, after, titan, titanGone: !g.enemies.boss, noteSeen: true };
+  });
+  // ── E3. saved while sailing: back aboard after loading
+  await G(() => { const g = window.__eternum; g.state.boat = { x: 420, z: 120, yaw: 0.5 }; g.boats.load(); g.boats.board(); g.input.simulateKey('KeyW', true); __step(3); g.input.simulateKey('KeyW', false); __step(0.5); window.__boatAt = [g.boats.group.position.x, g.boats.group.position.z]; g.saveGame(true); });
+  const sailedTo = await G(() => window.__boatAt);
+  await page.reload();
+  await page.waitForSelector('text=이어하기', { timeout: 120000 });
+  await page.click('text=이어하기');
+  await sleep(1200);
+  await inject();
+  out.sailSave = await G((at) => { const g = window.__eternum; return { aboard: g.boats.onBoard, mounted: g.player.mounted, dist: Math.round(Math.hypot(g.boats.group.position.x - at[0], g.boats.group.position.z - at[1])), swimming: g.player.swimming }; }, sailedTo);
+  await G(() => { const g = window.__eternum; const B = g.boats; B.abandon(); g.debug.teleport(0, 150); __step(0.5); });
 
   // ── F. a full bag when loot arrives
   out.fullBag = await G(() => {

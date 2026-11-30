@@ -1086,6 +1086,16 @@ export class Game {
     }
   }
 
+  /** An overworld boss left far behind goes back to where it came from (it can be called again). */
+  onBossLeft(id: string) {
+    if (id === 'warden') {
+      this.giveItem('ancient_sigil', 1, 'loot');
+      this.events.emit('notify', { text: '폐허의 수호자가 다시 잠들었다. 고대 인장을 돌려받았다', kind: 'info' });
+    } else if (id === 'lava_titan') this.events.emit('notify', { text: '용암 거신이 분화구 깊이 가라앉았다 (봉인을 다시 깨울 수 있다)', kind: 'info' });
+    else if (id === 'pirate_captain') this.events.emit('notify', { text: '붉은 수염이 소굴 안으로 물러났다', kind: 'info' });
+    this.bridge.bump();
+  }
+
   private useBed(piece: PlacedPiece) {
     const p = this.state.player;
     p.spawn = { x: piece.state.x + 1.2, y: piece.state.y, z: piece.state.z };
@@ -1646,6 +1656,7 @@ export class Game {
     }
     if (p.hp <= 0) {
       p.hp = 0;
+      this.boats.abandon();
       pl.die();
       this.audio.play('death');
       this.building.setActive(false);
@@ -1657,6 +1668,10 @@ export class Game {
   respawn() {
     const p = this.state.player;
     if (this.inDungeon) this.leaveDungeonState();
+    this.boats.abandon();
+    this.player.mounted = false;
+    this.player.pose = null;
+    this.fishing = null;
     const sp = p.spawn ?? { x: SPAWN.x + 2.5, y: 0, z: SPAWN.z + 6.5 };
     p.x = sp.x;
     p.z = sp.z;

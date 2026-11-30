@@ -156,7 +156,7 @@ export interface GameState {
   playTime: number;
   settlement: SettlementState;
   /** PHASE 6: the player's boat (null = not launched), sail upgrade, merchant company reputation */
-  boat?: { x: number; z: number; yaw: number } | null;
+  boat?: { x: number; z: number; yaw: number; aboard?: boolean } | null;
   boatSail?: number;
   faction: { rep: number; visits: number; nextVisitDay: number; traded: number };
   /** the pirate sea: a cannon on the boat, the treasure map being followed and the spots already dug up */

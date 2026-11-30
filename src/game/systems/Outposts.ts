@@ -287,8 +287,10 @@ export class OutpostSystem {
     const c = game.state.counters;
     c['cargo:deliveries'] = (c['cargo:deliveries'] ?? 0) + 1;
     c['cargo:items'] = (c['cargo:items'] ?? 0) + total;
-    game.settlement.log(`화물선 도착 (${OUTPOST_ISLAND_NAME[island]}): ${parts.join(', ') || '없음'}${lost}`);
-    game.events.emit('notify', { text: `화물선 도착: ${parts.slice(0, 4).join(', ') || '빈 배'}${lost}`, kind: t.lost ? 'warn' : 'item' });
+    const kept = Object.values(items).some((n) => n > 0) && total === 0;
+    const what = parts.join(', ') || (kept ? '마을 창고가 가득 차 짐을 내리지 못했다 (개척지로 되돌아감)' : '빈 배');
+    game.settlement.log(`화물선 도착 (${OUTPOST_ISLAND_NAME[island]}): ${what}${lost}`);
+    game.events.emit('notify', { text: `화물선 도착: ${kept ? what : parts.slice(0, 4).join(', ') || '빈 배'}${lost}`, kind: t.lost || kept ? 'warn' : 'item' });
     game.quests.check();
     game.requestAutosave();
   }
@@ -450,6 +452,29 @@ export class OutpostSystem {
       if (!o) {
         if (this.hall(island)) this.state(island);
         continue;
+      }
+      // the hall was torn down: the settlers come home (as many as there are beds for)
+      if (o.workers.length && !this.hall(island)) {
+        const set = game.state.settlement;
+        const back: string[] = [];
+        while (o.workers.length && set.villagers.length < game.settlement.capacity()) {
+          const v = o.workers.shift()!;
+          const c = game.settlement.center();
+          if (c) {
+            v.x = c.x + 2;
+            v.z = c.z + 2;
+            v.y = game.terrain.heightAt(v.x, v.z);
+          }
+          set.villagers.push(v);
+          back.push(v.name);
+        }
+        if (back.length) {
+          game.villagers.sync();
+          game.settlement.refresh();
+          this.rebuildVisual(island);
+          game.settlement.log(`${OUTPOST_ISLAND_NAME[island]} 개척 본부가 사라져 ${back.join(', ')}이(가) 돌아왔습니다.`);
+          game.events.emit('notify', { text: `${OUTPOST_ISLAND_NAME[island]} 개척 본부가 사라져 개척민이 고향으로 돌아왔다`, kind: 'info' });
+        }
       }
       // a new day: the settlers' work lands in the stock
       if (day !== o.lastDay) {

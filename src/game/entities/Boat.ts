@@ -97,7 +97,18 @@ export class BoatSystem {
       this.yaw = b.yaw;
       this.group.position.set(b.x, WORLD.waterLevel, b.z);
       this.group.rotation.set(0, b.yaw, 0);
+      // saved while sailing: back in the boat
+      if (b.aboard) this.board();
     }
+  }
+
+  /** Leave the boat where it floats (dying at sea): it stays there to be found again. */
+  abandon() {
+    if (!this.onBoard) return;
+    this.onBoard = false;
+    this.speed = 0;
+    this.game.player.mounted = false;
+    this.save();
   }
 
   private depth(x: number, z: number) {
@@ -194,7 +205,7 @@ export class BoatSystem {
 
   private save() {
     const b = this.group.position;
-    this.game.state.boat = { x: b.x, z: b.z, yaw: this.yaw };
+    this.game.state.boat = { x: b.x, z: b.z, yaw: this.yaw, aboard: this.onBoard };
   }
 
   update(dt: number, inputEnabled: boolean) {
@@ -235,6 +246,14 @@ export class BoatSystem {
       g.position.z = Math.max(M.cz - lim, Math.min(M.cz + lim, g.position.z));
       const c = game.state.counters;
       c['boat:distance'] = (c['boat:distance'] ?? 0) + Math.abs(this.speed) * dt;
+      // keep the save in step with the boat (a save while sailing restores you aboard, right here)
+      const sb = game.state.boat;
+      if (sb) {
+        sb.x = g.position.x;
+        sb.z = g.position.z;
+        sb.yaw = this.yaw;
+        sb.aboard = true;
+      }
       // seat the player
       const pl = game.player;
       pl.body.pos.set(g.position.x - Math.sin(this.yaw) * 0.9, g.position.y + 0.35, g.position.z - Math.cos(this.yaw) * 0.9);
