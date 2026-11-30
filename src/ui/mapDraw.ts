@@ -75,6 +75,13 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, game: Game, cx: numb
   // Locations
   ctx.font = `${Math.round(11 * s)}px "Noto Sans KR", sans-serif`;
   ctx.textAlign = 'center';
+  // labels that would overlap one already drawn are skipped (crowded small islands on the sea chart)
+  const placed: [number, number, number, number][] = [];
+  const free = (x0: number, y0: number, x1: number, y1: number) => {
+    for (const b of placed) if (x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]) return false;
+    placed.push([x0, y0, x1, y1]);
+    return true;
+  };
   for (const loc of LOCATIONS) {
     const discovered = st.discovered.includes(loc.id);
     const revealed = st.revealed.includes(loc.id);
@@ -101,11 +108,14 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, game: Game, cx: numb
       ctx.fillText('?', 0, 4 * s);
     }
     ctx.restore();
-    if (opts.labels) {
+    const text = discovered ? loc.name : '???';
+    const tw = ctx.measureText(text).width / 2 + 2;
+    const ty = y - r - 5;
+    if (opts.labels && free(x - tw, ty - 12 * s, x + tw, ty + 2)) {
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
-      ctx.fillText(discovered ? loc.name : '???', x + 1, y - r - 5 + 1);
+      ctx.fillText(text, x + 1, ty + 1);
       ctx.fillStyle = '#f1e6c8';
-      ctx.fillText(discovered ? loc.name : '???', x, y - r - 5);
+      ctx.fillText(text, x, ty);
     }
   }
 
