@@ -50,12 +50,15 @@ import { SeaSerpentSystem } from './systems/SeaSerpent';
 import { LIGHTHOUSE } from './data/pirates';
 import { PirateCoveSystem } from './systems/Pirates';
 import { PirateShipSystem } from './systems/PirateShips';
+import { TreasureSystem } from './systems/Treasure';
+import { OutpostSystem } from './systems/Outposts';
+import type { OutpostIsland } from './data/outposts';
 import { DefenseSystem } from './systems/Defense';
 import { NavGrid } from './systems/NavGrid';
 import { setWindowGlow } from './systems/BuildMeshes';
 
 export type Screen = 'loading' | 'menu' | 'playing';
-export type PanelId = 'menu' | 'pause' | 'settings' | 'controls' | 'chest' | 'lore' | 'death' | 'saveload' | 'blueprint' | 'villager' | 'ship';
+export type PanelId = 'menu' | 'pause' | 'settings' | 'controls' | 'chest' | 'lore' | 'death' | 'saveload' | 'blueprint' | 'villager' | 'ship' | 'outpost';
 export type MenuTab = 'inventory' | 'skills' | 'crafting' | 'quests' | 'map' | 'village' | 'civ';
 
 export interface Interaction {
@@ -78,6 +81,8 @@ export interface UIState {
   fps: number;
   saveSlot: number;
   villagerId: number | null;
+  /** island of the outpost panel being shown */
+  outpost: OutpostIsland | null;
 }
 
 const INVENTORY_SIZE = 30;
@@ -156,6 +161,7 @@ export class Game {
   ui: UIState = {
     screen: 'loading',
     panel: null,
+    outpost: null,
     menuTab: 'inventory',
     chestId: null,
     lore: null,
@@ -202,6 +208,8 @@ export class Game {
   serpents!: SeaSerpentSystem;
   cove!: PirateCoveSystem;
   pirateShips!: PirateShipSystem;
+  treasure!: TreasureSystem;
+  outposts!: OutpostSystem;
   private seaWarned = 0;
   private lavaWarned = 0;
   /** ice fishing in progress */
@@ -331,6 +339,8 @@ export class Game {
     this.serpents = new SeaSerpentSystem(this);
     this.cove = new PirateCoveSystem(this);
     this.pirateShips = new PirateShipSystem(this);
+    this.treasure = new TreasureSystem(this);
+    this.outposts = new OutpostSystem(this);
     this.scene.add(this.villagers.group);
     await this.step('지도를 그리는 중...', 0.9);
     this.mapImage = renderMapImage(this.terrain, 1024);
@@ -492,6 +502,8 @@ export class Game {
     this.serpents.clear();
     this.cove.clear();
     this.pirateShips.clear();
+    this.treasure.refresh();
+    this.outposts.refresh();
     this.fishing = null;
     this.villagers.sync();
     this.discovery.reset();
@@ -673,6 +685,8 @@ export class Game {
       this.serpents.update(simDt);
       this.cove.update();
       this.pirateShips.update(simDt);
+      this.treasure.update(simDt);
+      this.outposts.update(simDt);
       this.player.update(simDt, canControl);
       this.updateInteraction();
       this.enemies.update(simDt);
@@ -896,6 +910,9 @@ export class Game {
       if (vil.down) consider(vp.distanceTo(p) - 0.9, { label: `일으켜 세우기: ${vil.name}`, key: 'E', kind: 'piece', run: () => this.villagers.revive(vil.id) });
       else consider(vp.distanceTo(p) - 0.7, { label: `대화: ${vil.name}`, key: 'E', kind: 'piece', run: () => this.talkTo(vil.id) });
     }
+    // Buried treasure (the X of a treasure map)
+    const tp = this.treasure.promptAt(p);
+    if (tp) consider(tp.dist - 1.2, { label: tp.label, key: 'E', kind: 'landmark', run: tp.run });
     // Landmarks
     for (const lm of this.landmarks.interactables) {
       if (lm.kind === 'chest' && this.state.openedChests.includes(lm.id)) continue;
@@ -939,6 +956,18 @@ export class Game {
         return { label: def.id === 'town_hall' ? '마을 관리' : def.id === 'warehouse' ? '창고 열기' : '시장 열기', key: 'E', kind: 'piece', run: () => this.openMenu('village') };
       case 'civ':
         return { label: '연구소 (문명)', key: 'E', kind: 'piece', run: () => this.openMenu('civ') };
+      case 'outpost':
+        return {
+          label: '개척 본부',
+          key: 'E',
+          kind: 'piece',
+          run: () => {
+            const isl = this.outposts.islandOf(piece);
+            if (!isl) return;
+            this.ui.outpost = isl;
+            this.openPanel('outpost');
+          },
+        };
       case 'farm': {
         const g = piece.state.growth ?? 0;
         return { label: g >= 1 ? '밀 수확' : `밭 살펴보기 (${Math.floor(g * 100)}%)`, key: 'E', kind: 'piece', run: () => this.settlement.harvestPlot(piece) };
@@ -1119,6 +1148,11 @@ export class Game {
       this.boats.launch();
       return;
     }
+    if (def.use.readMap) {
+      if (this.treasure.readMap()) Inv.remove(st.player.inventory, id, 1);
+      this.bridge.bump();
+      return;
+    }
     if (def.use.mountCannon) {
       if (st.boatCannon) {
         this.events.emit('notify', { text: '이미 배에 대포를 달았습니다', kind: 'warn' });
@@ -1126,6 +1160,7 @@ export class Game {
       }
       if (!Inv.remove(st.player.inventory, id, 1)) return;
       st.boatCannon = 1;
+      st.counters['cannon:mounted'] = 1;
       this.boats.refreshCannon();
       this.events.emit('notify', { text: '배에 대포를 달았다! 배 위에서 좌클릭으로 대포알을 쏜다(카메라가 보는 쪽)', kind: 'unlock' });
       this.audio.play('craft');

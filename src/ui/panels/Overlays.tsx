@@ -5,6 +5,7 @@ import { FACTION_NAME, REP_LEVELS, SHIP_STOCK } from '../../game/systems/TradeSh
 import { ITEMS } from '../../game/data/items';
 import { Inv } from '../../game/systems/Inventory';
 import { ItemIcon } from '../icons';
+import { OUTPOST, OUTPOST_ISLAND_NAME, OUTPOST_PRODUCTION } from '../../game/data/outposts';
 
 export function LorePanel() {
   const game = useGame();
@@ -200,6 +201,97 @@ export function ShipPanel() {
               ))}
             </div>
             <p className="muted small">거래한 은화만큼 평판이 오르고, 평판이 높을수록 값이 좋아지며 새 물건이 나온다. 배는 저녁 7시에 떠나고 사흘마다 다시 온다.</p>
+          </div>
+        </div>
+        <div className="row-end">
+          <button className="btn" onClick={() => game.closePanel(true)}>
+            닫기
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function OutpostPanel() {
+  const game = useGame();
+  const island = game.ui.outpost;
+  if (!island) return null;
+  const O = game.outposts;
+  const o = O.state(island);
+  const dock = O.homeDock();
+  const route = O.route(island);
+  const idle = game.state.settlement.villagers.filter((v) => !v.job && !v.down).length;
+  const stock = Object.entries(o.stock).filter(([, n]) => n > 0);
+  const transit = o.transit;
+  const pirate = island === 'coral' && !game.cove.captainDefeated;
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && game.closePanel(true)}>
+      <div className="panel outpost-panel">
+        <div className="panel-title">
+          {OUTPOST_ISLAND_NAME[island]} 개척지 <span className="muted small">· 개척민 {o.workers.length}/{OUTPOST.maxWorkers} · 지금까지 생산 {o.produced} · 고향으로 보냄 {o.delivered}</span>
+        </div>
+        <div className="ship-cols">
+          <div>
+            <div className="req-title">개척민</div>
+            {o.workers.length === 0 && <p className="muted small">아직 아무도 없다. 고향 마을의 무직 주민을 보내자.</p>}
+            {o.workers.map((w) => (
+              <div key={w.id} className="trade-row">
+                <span>🧑‍🌾 {w.name}</span>
+                <button className="btn tiny" onClick={() => O.recall(island, w.id)}>
+                  고향으로 부르기
+                </button>
+              </div>
+            ))}
+            <button className="btn small" disabled={o.workers.length >= OUTPOST.maxWorkers || idle === 0} onClick={() => O.dispatch(island)}>
+              주민 보내기 (무직 {idle}명)
+            </button>
+            <div className="req-title" style={{ marginTop: 10 }}>
+              하루 생산 (개척민 1명당)
+            </div>
+            {OUTPOST_PRODUCTION[island].map((p) => (
+              <div key={p.item} className="trade-row">
+                <ItemIcon id={p.item} size={20} />
+                <span>
+                  {ITEMS[p.item]?.name} {p.qty}
+                  {p.chance !== undefined && <small className="muted"> · {Math.round(p.chance * 100)}% 확률</small>}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div>
+            <div className="req-title">
+              창고 ({O.stockTotal(o)}/{OUTPOST.stockCap})
+            </div>
+            {stock.length === 0 && <p className="muted small">비어 있다. 개척민이 하루를 일하면 쌓인다.</p>}
+            <div className="stock-grid">
+              {stock.map(([id, n]) => (
+                <div key={id} className="slot filled tiny-slot" title={ITEMS[id]?.name}>
+                  <ItemIcon id={id} size={24} />
+                  <span className="qty">{n}</span>
+                </div>
+              ))}
+            </div>
+            <button className="btn small" disabled={stock.length === 0} onClick={() => O.takeStock(island)}>
+              전부 가방에 넣기
+            </button>
+            <div className="req-title" style={{ marginTop: 10 }}>
+              화물선
+            </div>
+            {!dock && <p className="muted small">고향 섬에 선착장을 지으면 매일 아침 {OUTPOST.cargoHour}시에 화물선이 창고의 물건을 마을 창고로 실어 나른다.</p>}
+            {dock && !route && <p className="muted small">개척지 근처에 배가 닿을 깊은 바다가 없다.</p>}
+            {dock && route && !transit && <p className="muted small">매일 아침 {OUTPOST.cargoHour}시 출항 · 항로 {Math.round(route.length)}m</p>}
+            {transit && (
+              <p className="small">
+                ⛵ 항해 중 · {Math.round((transit.t / transit.total) * 100)}%
+              </p>
+            )}
+            {pirate && dock && <p className="warn-text small">⚠ 해적의 바다를 지난다: 붉은 수염이 살아 있는 동안 화물을 빼앗길 수 있다{(game.state.counters['lighthouse:lit'] ?? 0) > 0 ? ' (등대 덕분에 위험이 낮다)' : ''}.</p>}
+            {dock && route && !transit && stock.length > 0 && (
+              <button className="btn small" onClick={() => O.sendCargo(island) && game.bridge.bump()}>
+                지금 출항시키기
+              </button>
+            )}
           </div>
         </div>
         <div className="row-end">

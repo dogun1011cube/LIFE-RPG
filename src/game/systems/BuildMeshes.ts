@@ -524,6 +524,36 @@ function makeTemplate(def: BuildableDef): PieceTemplate {
       ];
       return { parts, colliders: [col(-2.7, 0, -2.2, 2.7, 0.45, 2.2), col(-2.35, 0.45, -1.85, 2.35, 4.5, 1.85)], light: [1.05, 2.5, 2.6], bounds: boundsOf(parts) };
     }
+    case 'outpost': {
+      // a log cabin with a porch, a tall flag and stacked supply crates
+      const parts: PieceTemplate['parts'] = [
+        { geo: bx(-2.4, 0, -1.8, 2.4, 0.3, 1.8), mat: m.stoneDark },
+        { geo: bx(-2.1, 0.3, -1.5, 2.1, 2.7, 1.5), mat: m.wood },
+        { geo: bx(-0.6, 0.3, 1.48, 0.6, 2.2, 1.56), mat: m.woodDark },
+        { geo: bx(-1.8, 1.2, 1.48, -1.0, 1.9, 1.56, 1), mat: m.windowLit },
+        { geo: bx(1.0, 1.2, 1.48, 1.8, 1.9, 1.56, 1), mat: m.windowLit },
+        { geo: bx(-2.6, 0.3, 1.6, 2.6, 0.42, 2.8), mat: m.woodDark },
+        { geo: bx(-2.5, 0.42, 2.6, -2.35, 2.5, 2.75, 1), mat: m.woodDark },
+        { geo: bx(2.35, 0.42, 2.6, 2.5, 2.5, 2.75, 1), mat: m.woodDark },
+        { geo: bx(3.0, 0, -1.6, 3.15, 6.5, -1.45, 1), mat: m.woodDark },
+        { geo: bx(3.15, 5.2, -1.55, 4.6, 6.2, -1.5, 1), mat: m.banner },
+        { geo: bx(-3.6, 0, -1.4, -2.7, 0.9, -0.5, 1), mat: m.wood },
+        { geo: bx(-3.5, 0.9, -1.3, -2.8, 1.6, -0.6, 1), mat: m.woodDark },
+        { geo: bx(-3.6, 0, 0, -2.8, 0.8, 0.8, 1), mat: m.wood },
+      ];
+      const roofL = boxGeo(2.6, 0.14, 3.6, 2);
+      roofL.rotateZ(0.55);
+      roofL.translate(-1.1, 3.35, 0);
+      const roofR = boxGeo(2.6, 0.14, 3.6, 2);
+      roofR.rotateZ(-0.55);
+      roofR.translate(1.1, 3.35, 0);
+      parts.push({ geo: roofL, mat: m.roof }, { geo: roofR, mat: m.roof });
+      const porch = boxGeo(5.4, 0.1, 1.5, 2);
+      porch.rotateX(-0.25);
+      porch.translate(0, 2.55, 2.2);
+      parts.push({ geo: porch, mat: m.roof });
+      return { parts, colliders: [col(-2.4, 0, -1.8, 2.4, 3.6, 1.8), col(-3.6, 0, -1.4, -2.7, 1.6, 0.8), col(2.95, 0, -1.65, 3.2, 6.5, -1.4)], light: [0, 2.3, 2.3], bounds: boundsOf(parts) };
+    }
     case 'warehouse': {
       const parts: PieceTemplate['parts'] = [
         { geo: bx(-1.9, 0, -1.4, 1.9, 2.5, 1.4), mat: m.wood },

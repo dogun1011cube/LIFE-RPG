@@ -659,6 +659,17 @@ export function BuildIcon({ shape, material, size = 40 }: { shape: BuildShape; m
         </g>
       );
       break;
+    case 'outpost':
+      body = (
+        <g stroke={s} strokeWidth="1.3">
+          <rect x="6" y="24" width="26" height="18" fill={main} />
+          <path d="M3 26 L19 14 L35 26 Z" fill="#9a4a2e" />
+          <rect x="15" y="31" width="7" height="11" fill={dark} />
+          <path d="M38 42 V8" stroke={dark} strokeWidth="2.5" />
+          <path d="M38 8 L46 11 L38 15 Z" fill="#c8281e" />
+        </g>
+      );
+      break;
     case 'town_hall':
       body = (
         <g stroke={s} strokeWidth="1.3">

@@ -593,7 +593,11 @@ export class BuildSystem {
     if (clash) return { valid: false, reason: clash };
     // Settlement rules: one town hall; village buildings belong inside the settlement radius
     if (def.id === 'town_hall' && [...this.pieces.values()].some((p) => p.def.id === 'town_hall')) return { valid: false, reason: '마을 회관은 하나만 지을 수 있습니다' };
-    if ((def.category === 'village' || def.category === 'city') && def.id !== 'town_hall') {
+    if (def.id === 'outpost_hall') {
+      const isl = this.game.terrain.islandId(x, z);
+      if (!isl || isl === 'home') return { valid: false, reason: '개척 본부는 다른 섬에만 지을 수 있습니다' };
+      if ([...this.pieces.values()].some((p) => p.def.id === 'outpost_hall' && this.game.terrain.islandId(p.state.x, p.state.z) === isl)) return { valid: false, reason: '섬마다 개척 본부는 하나만 지을 수 있습니다' };
+    } else if ((def.category === 'village' || def.category === 'city') && def.id !== 'town_hall') {
       const hall = [...this.pieces.values()].find((p) => p.def.id === 'town_hall');
       const R = settlementRadius(this.game.state.settlement.tier);
       if (!hall || (hall.state.x - x) ** 2 + (hall.state.z - z) ** 2 > R ** 2) return { valid: false, reason: `마을 회관 반경 ${R}m 안에만 지을 수 있습니다` };

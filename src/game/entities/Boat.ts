@@ -213,7 +213,8 @@ export class BoatSystem {
         if (input.isDown('KeyA')) turn += 1;
         if (input.isDown('KeyD')) turn -= 1;
       }
-      const max = MAX_SPEED * (game.state.boatSail ? SAIL_BONUS : 1) * game.weather.sailMult;
+      const compass = game.state.player.equipment.trinket === 'tide_compass' ? 1.15 : 1;
+      const max = MAX_SPEED * (game.state.boatSail ? SAIL_BONUS : 1) * game.weather.sailMult * compass;
       this.speed += (throttle * max - this.speed) * Math.min(1, dt * (throttle ? 0.6 : 0.9));
       this.yaw += turn * dt * (0.6 + Math.min(1, Math.abs(this.speed) / 4) * 0.6);
       const nx = g.position.x + Math.sin(this.yaw) * this.speed * dt;

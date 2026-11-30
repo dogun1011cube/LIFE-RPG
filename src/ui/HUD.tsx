@@ -545,7 +545,7 @@ export function HUD() {
       )}
       {(() => {
         const n = game.pirateShips.nearest();
-        return n && n.dist < 140 ? <div className="raid-alert pirate">☠ 해적선 {Math.round(n.dist)}m · 선체 {Math.max(0, Math.ceil((n.ship.hp / 320) * 100))}%</div> : null;
+        return n && n.dist < 140 ? <div className="raid-alert pirate">⚠ 해적선 {Math.round(n.dist)}m · 선체 {Math.max(0, Math.ceil((n.ship.hp / 320) * 100))}%</div> : null;
       })()}
       {game.defense.active && <div className="raid-alert">⚔ 습격 중 · 남은 괴물 {game.defense.remaining()}</div>}
       {!game.defense.active && game.state.settlement.raid.tonight && <div className="raid-alert soon">⚠ 오늘 밤 22시 마을 습격 예정</div>}

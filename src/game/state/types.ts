@@ -132,7 +132,7 @@ export interface WorldState {
   seed: number;
   time: number; // 0..1 time of day
   day: number;
-  weather?: { kind: 'clear' | 'cloudy' | 'rain' | 'storm' | 'fog'; timer: number };
+  weather?: { kind: 'clear' | 'cloudy' | 'rain' | 'storm' | 'fog'; timer: number; islands?: Record<string, { kind: 'clear' | 'cloudy' | 'rain' | 'storm' | 'fog'; timer: number }> };
 }
 
 export interface GameState {
@@ -162,6 +162,21 @@ export interface GameState {
   /** the pirate sea: a cannon on the boat, the treasure map being followed and the spots already dug up */
   boatCannon?: number;
   treasure?: { active: string | null; dug: string[] };
+  /** outposts on the other islands (keyed by island) */
+  outposts?: Record<string, OutpostState>;
+}
+
+export interface OutpostState {
+  /** settlers sent from the home village (they live at the outpost) */
+  workers: Villager[];
+  stock: Record<string, number>;
+  lastDay: number;
+  /** day the cargo boat last left */
+  cargoDay: number;
+  /** cargo on its way home (t: seconds sailed of total) */
+  transit: { items: Record<string, number>; t: number; total: number; raided: boolean } | null;
+  produced: number;
+  delivered: number;
 }
 
 export interface SaveFile {

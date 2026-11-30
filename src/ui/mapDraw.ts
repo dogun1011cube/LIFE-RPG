@@ -208,6 +208,54 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, game: Game, cx: numb
     ctx.fill();
     if (opts.labels) ctx.fillText('해풍 상단', x, y - 8 * s);
   }
+  // outposts and their cargo boats
+  for (const isl of game.outposts.active()) {
+    const h = game.outposts.hall(isl)!;
+    const x = toX(h.state.x);
+    const y = toY(h.state.z);
+    ctx.fillStyle = '#e9c46a';
+    ctx.strokeStyle = '#1a140a';
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(x - 1, y - 8 * s, 2, 8 * s);
+    ctx.beginPath();
+    ctx.moveTo(x + 1, y - 8 * s);
+    ctx.lineTo(x + 7 * s, y - 6 * s);
+    ctx.lineTo(x + 1, y - 4 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    if (opts.labels) ctx.fillText('개척지', x, y - 11 * s);
+  }
+  for (const cb of game.outposts.cargoBoats()) {
+    const x = toX(cb.pos.x);
+    const y = toY(cb.pos.z);
+    ctx.fillStyle = '#d8c8a0';
+    ctx.beginPath();
+    ctx.arc(x, y, 3.5 * s, 0, Math.PI * 2);
+    ctx.fill();
+    if (opts.labels) ctx.fillText('화물선', x, y - 7 * s);
+  }
+  // the X of the treasure map being followed
+  const tr = game.treasure.active;
+  if (tr) {
+    const x = toX(tr.x);
+    const y = toY(tr.z);
+    ctx.strokeStyle = '#1a0a08';
+    ctx.lineWidth = 5 * s;
+    ctx.beginPath();
+    ctx.moveTo(x - 5 * s, y - 5 * s);
+    ctx.lineTo(x + 5 * s, y + 5 * s);
+    ctx.moveTo(x + 5 * s, y - 5 * s);
+    ctx.lineTo(x - 5 * s, y + 5 * s);
+    ctx.stroke();
+    ctx.strokeStyle = '#e8281e';
+    ctx.lineWidth = 2.6 * s;
+    ctx.stroke();
+    if (opts.labels) {
+      ctx.fillStyle = '#ffb0a0';
+      ctx.fillText('보물', x, y - 9 * s);
+    }
+  }
   // pirate ships: always within 90 m, everywhere near the coral isle once the lighthouse burns
   const lit = (st.counters['lighthouse:lit'] ?? 0) > 0;
   const me = game.player.body.pos;

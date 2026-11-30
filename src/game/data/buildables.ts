@@ -47,7 +47,8 @@ export type BuildShape =
   | 'house_wood'
   | 'house_stone'
   | 'fountain'
-  | 'dock';
+  | 'dock'
+  | 'outpost';
 
 export interface BuildableDef {
   id: string;
@@ -60,7 +61,7 @@ export interface BuildableDef {
   cost: Cost[];
   unlock: UnlockRule[];
   station?: StationId;
-  interact?: 'door' | 'chest' | 'bed' | 'station' | 'village' | 'farm' | 'civ';
+  interact?: 'door' | 'chest' | 'bed' | 'station' | 'village' | 'farm' | 'civ' | 'outpost';
   /** villagers who can live here (beds = 1, houses more) */
   housing?: number;
   storage?: number;
@@ -137,6 +138,7 @@ export const BUILDABLES: BuildableDef[] = [
   { id: 'torch', name: '횃불', desc: '주변을 밝히는 횃불. 불빛 근처에는 밤의 괴물이 나타나지 않는다.', category: 'utility', shape: 'torch', material: 'wood', snap: 'free', cost: [{ item: 'wood', qty: 2 }, { item: 'fiber', qty: 1 }], unlock: START, light: { color: 0xffa04a, intensity: 10, distance: 13 }, safeRadius: 18 },
   // Village
   { id: 'town_hall', name: '마을 회관', desc: '정착지를 세운다. 회관 반경 45m 안의 침대에 주민이 살고, 일터에서 일한다. [E]로 마을 관리 창을 연다. 하나만 지을 수 있다.', category: 'village', shape: 'town_hall', material: 'wood', snap: 'free', cost: [{ item: 'wood', qty: 40 }, { item: 'stone', qty: 20 }, { item: 'fiber', qty: 10 }], unlock: [{ type: 'quest', quest: 'q_shelter' }], interact: 'village', light: { color: 0xffc070, intensity: 12, distance: 16 }, safeRadius: 30, reach: 4.4 },
+  { id: 'outpost_hall', name: '개척 본부', desc: '다른 섬에 세우는 두 번째 정착지. 고향 마을의 주민을 보내면 그 섬의 특산물을 매일 생산하고, 고향에 선착장이 있으면 화물선이 매일 아침 실어 나른다. 섬마다 하나, 고향 섬에는 지을 수 없다.', category: 'village', shape: 'outpost', material: 'wood', snap: 'free', cost: [{ item: 'wood', qty: 60 }, { item: 'stone', qty: 30 }, { item: 'iron_ingot', qty: 4 }], unlock: [{ type: 'settlement', level: 2 }], interact: 'outpost', light: { color: 0xffc070, intensity: 10, distance: 14 }, safeRadius: 26, reach: 4 },
   { id: 'warehouse', name: '창고', desc: '주민들이 만든 물건을 보관한다. 창고 하나당 300칸. [E]로 창고를 연다.', category: 'village', shape: 'warehouse', material: 'wood', snap: 'free', cost: [{ item: 'wood', qty: 30 }, { item: 'stone', qty: 10 }], unlock: SETTLED, interact: 'village', reach: 3.6 },
   { id: 'farm_plot', name: '밭', desc: '밀이 자라는 밭. 농부 한 명의 일터이며, 다 자라면 직접 [E]로 수확할 수도 있다.', category: 'village', shape: 'farm_plot', material: 'wood', snap: 'cell', cost: [{ item: 'wood', qty: 2 }, { item: 'fiber', qty: 4 }], unlock: SETTLED, interact: 'farm' },
   { id: 'lumber_camp', name: '벌목장', desc: '나무꾼의 일터. 목재를 생산한다.', category: 'village', shape: 'lumber_camp', material: 'wood', snap: 'free', cost: [{ item: 'wood', qty: 20 }, { item: 'stone', qty: 6 }], unlock: SETTLED },

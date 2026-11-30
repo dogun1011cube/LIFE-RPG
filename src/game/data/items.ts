@@ -152,6 +152,7 @@ const list: ItemDef[] = [
   { id: 'cannonball', name: '대포알', desc: '선박 대포에 넣는 쇠공.', category: 'material', rarity: 'common', stack: 60, icon: { shape: 'cannonball', c1: '#2e2e34' }, value: 3 },
   { id: 'captain_cutlass', name: '붉은 수염의 커틀러스', desc: '해적 선장의 휘어진 칼. 가볍고 빠르다.', category: 'weapon', rarity: 'legendary', stack: 1, icon: { shape: 'sword', c1: '#e8d07a', c2: '#8a1a1a' }, value: 380, weapon: { damage: 36, reach: 2.5, speed: 1.35, color: 0xe8d07a, kind: 'blade' } },
   { id: 'pearl_necklace', name: '진주 목걸이', desc: '진주와 산호를 은줄에 꿴 목걸이. 바다의 기운이 마력과 생명력을 북돋는다.', category: 'accessory', rarity: 'epic', stack: 1, icon: { shape: 'amulet', c1: '#f4f0ea', c2: '#e86a5a' }, value: 260, trinket: { hp: 40, mana: 30, manaRegen: 1.5, defense: 5 } },
+  { id: 'tide_compass', name: '조류의 나침반', desc: '붉은 수염이 가장 아끼던 나침반. 바늘이 늘 순풍 쪽을 가리킨다. 차고 있으면 배가 15% 빨라지고, 눈이 밝아진다.', category: 'accessory', rarity: 'legendary', stack: 1, icon: { shape: 'amulet', c1: '#e8c060', c2: '#2a6a9a' }, value: 400, trinket: { crit: 0.06, attackPct: 0.08, manaRegen: 1 } },
 ];
 
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(list.map((i) => [i.id, i]));

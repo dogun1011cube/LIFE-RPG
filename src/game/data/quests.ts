@@ -388,6 +388,64 @@ export const QUESTS: QuestDef[] = [
     objectives: [{ type: 'counter', key: 'serpent:dodged', count: 3, label: '피한 바다뱀 공격' }],
     rewards: { xp: 400, items: [{ item: 'sail_upgrade', qty: 1 }] },
   },
+  // ── 산호 섬 · 해적의 바다 ───────────────────────────────
+  {
+    id: 'p_landing', title: '산호 섬', chain: 'main', requires: ['w_sea'],
+    summary: '동쪽 바다 너머의 산호 섬에 상륙하자.',
+    description: '고향 섬 동쪽 수평선에 야자수가 늘어선 섬이 보인다. 배를 타고 동쪽으로 가면 하얀 모래 해변이 나온다. 그 바다에는 검은 돛의 해적선이 다닌다는 소문이 있다.',
+    objectives: [{ type: 'discover', location: 'coral_landing' }],
+    rewards: { xp: 400, items: [{ item: 'coconut', qty: 3 }] },
+  },
+  {
+    id: 'p_light', title: '꺼진 등대', chain: 'main', requires: ['p_landing'],
+    summary: '북쪽 곶의 등대에 다시 불을 밝히자.',
+    description: '해적들이 꺼뜨린 등대에 숯 3개로 불을 밝히면 산호 섬 근해의 해적선이 지도에 보이고, 바다뱀도 다가오지 못한다. 등대지기의 일지가 해적 소굴의 위치를 알려 준다.',
+    objectives: [{ type: 'counter', key: 'lighthouse:lit', count: 1, label: '등대에 불 밝히기' }],
+    rewards: { xp: 400, items: [{ item: 'gunpowder', qty: 4 }] },
+  },
+  {
+    id: 'p_cannon', title: '포문을 열어라', chain: 'main', requires: ['p_light'],
+    summary: '배에 대포를 달자.',
+    description: '난파한 상인의 쪽지를 읽으면 선박 대포와 대포알 제작법을 알 수 있다. 화약은 숯과 불씨 열매로 만들고, 대포알은 화로에서 철 주괴와 화약으로 만든다. 대포를 사용하면 배 뱃머리에 설치된다.',
+    objectives: [{ type: 'counter', key: 'cannon:mounted', count: 1, label: '배에 대포 달기' }],
+    rewards: { xp: 300, items: [{ item: 'cannonball', qty: 12 }] },
+  },
+  {
+    id: 'p_ships', title: '검은 돛', chain: 'main', requires: ['p_cannon'],
+    summary: '해적선 한 척을 격침하자.',
+    description: '산호 섬 근해의 먼 바다를 항해하면 해적선이 나타난다. 배 옆구리를 보이면 포탄을 쏘니, 바다에 떨어질 물결을 보고 피하자. 배 위에서 좌클릭으로 대포를 쏜다(카메라가 보는 쪽, 근처의 해적선을 향해 사거리가 맞춰진다). 가라앉은 배의 상자는 배로 지나가며 건진다.',
+    objectives: [{ type: 'counter', key: 'pirate:ships_sunk', count: 1, label: '격침한 해적선' }],
+    rewards: { xp: 700, items: [{ item: 'rum', qty: 2 }] },
+  },
+  {
+    id: 'p_captain', title: '붉은 수염', chain: 'main', requires: ['p_ships'],
+    summary: '해적 소굴의 선장 붉은 수염을 쓰러뜨리자.',
+    description: '석호 기슭의 목책 요새에는 해적 보초들이 지키고 있다(쓰러뜨려도 다음 날 다시 모인다). 목책 안으로 들어가면 붉은 수염이 나선다. 그를 쓰러뜨리면 선장의 상자가 열리고, 해풍 상단이 크게 기뻐한다.',
+    // he falls only once, so count every defeat (not just those after the quest started)
+    objectives: [{ type: 'counter', key: 'kill:pirate_captain', count: 1, label: '붉은 수염 처치' }],
+    rewards: { xp: 1600 },
+  },
+  {
+    id: 'p_treasure', title: '보물 사냥꾼', chain: 'side', requires: ['p_landing'],
+    summary: '붉은 수염의 보물을 두 개 파내자.',
+    description: '해적들은 보물 지도 조각을 지니고 다닌다. 조각 세 개로 보물 지도를 만들어 사용하면 지도에 X가 표시된다. 삽(철 주괴 2 + 목재 3)을 들고 그 자리에서 [E]로 파자.',
+    objectives: [{ type: 'counter', key: 'treasure:dug', count: 2, label: '파낸 보물' }],
+    rewards: { xp: 500, items: [{ item: 'pearl', qty: 2 }] },
+  },
+  {
+    id: 'p_reef', title: '산호초의 진주', chain: 'side', requires: ['p_landing'],
+    summary: '산호초에서 진주를 찾자.',
+    description: '산호 섬 해변 앞 얕은 물에 산호초가 자란다. 곡괭이로 떼어 내면 산호 조각과 가끔 진주가 나온다. 진주와 산호, 은으로 진주 목걸이를 만들 수 있다.',
+    objectives: [{ type: 'obtain', item: 'pearl', count: 2 }],
+    rewards: { xp: 300, items: [{ item: 'banana', qty: 4 }] },
+  },
+  {
+    id: 'p_outpost', title: '바다 건너 개척지', chain: 'side', requires: ['w_dock'],
+    summary: '다른 섬에 개척 본부를 세우고 화물선을 받아 보자.',
+    description: '마을이 \'마을\' 단계가 되면 개척 본부를 지을 수 있다. 잿불·서리·산호 섬 가운데 한 곳에 세우고 무직 주민을 보내면 그 섬의 특산물을 매일 생산한다. 고향 섬에 선착장이 있으면 매일 아침 9시에 화물선이 마을 창고로 실어 나른다.',
+    objectives: [{ type: 'build', piece: 'outpost_hall', count: 1 }, { type: 'counter', key: 'cargo:deliveries', count: 1, label: '화물선 도착' }],
+    rewards: { xp: 600, items: [{ item: 'iron_ingot', qty: 4 }] },
+  },
 ];
 
 export const QUEST_BY_ID: Record<string, QuestDef> = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
