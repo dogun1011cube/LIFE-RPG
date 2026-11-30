@@ -216,12 +216,13 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, game: Game, cx: numb
       const id = isl.style as WeatherIsland;
       if (!game.discovery.isExplored(isl.cx, isl.cz) && !LOCATIONS.some((l) => game.terrain.islandId(l.x, l.z) === id && st.discovered.includes(l.id))) continue;
       // one line just above the island, clear of the place names on its shore
-      const x = toX(isl.cx);
-      const y = toY(isl.cz - isl.half) + 2 * s;
       const w = game.weather.infoAt(id);
       const text = `${ISLAND_NAME[id]} · ${w.icon} ${w.name}`;
       ctx.font = `bold ${Math.round(12 * s)}px "Noto Sans KR", sans-serif`;
       const tw = ctx.measureText(text).width;
+      // kept inside the canvas
+      const x = Math.max(tw / 2 + 6, Math.min(W - tw / 2 - 6, toX(isl.cx)));
+      const y = Math.max(16 * s, toY(isl.cz - isl.half) + 2 * s);
       ctx.fillStyle = 'rgba(10, 18, 28, 0.62)';
       ctx.fillRect(x - tw / 2 - 5, y - 12 * s, tw + 10, 16 * s);
       ctx.fillStyle = '#ffe9b8';
