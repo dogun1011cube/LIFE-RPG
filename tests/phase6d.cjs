@@ -214,7 +214,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     g.boats.onBoard = false; g.player.mounted = false;
     g.enemies.clear(); g.pirateShips.clear();
     g.debug.teleport(645, 400); __step(0.6);
-    const garrison = g.enemies.list.filter((e) => e.def.id.startsWith('pirate')).length;
+    // only the hideout's own guards (a pirate roaming the jungle nearby is not one of them)
+    const garrison = C.guardsAlive;
     g.debug.teleport(645, 430); __step(1);
     g.landmarkInteract(__lm('lore_pirate_cove')); g.closePanel();
     // the captain's chest is locked
@@ -240,7 +241,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     g.landmarkInteract(chest);
     // the garrison does not come back the same day
     g.debug.teleport(645, 300); __step(1); g.enemies.clear(); g.debug.teleport(645, 420); __step(1);
-    const backSameDay = g.enemies.list.filter((e) => e.def.id.startsWith('pirate')).length;
+    const backSameDay = C.guardsAlive;
     return { garrison, locked, cleared, bossId, defeated: C.captainDefeated, repGain: g.state.faction.rep - rep0, cutlass, opened: g.state.openedChests.includes(chest.id), chestCoins: __inv('coin') - coin0, backSameDay, banner: __banners.includes('붉은 수염이 쓰러졌다'), quest: g.state.quests.completed.includes('p_captain') };
   });
   if (SHOTS) {
