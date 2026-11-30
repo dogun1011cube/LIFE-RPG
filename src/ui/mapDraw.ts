@@ -163,6 +163,42 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, game: Game, cx: numb
     ctx.fill();
   }
 
+  // your boat and the merchant ship
+  const boat = st.boat;
+  if (boat) {
+    const x = toX(boat.x);
+    const y = toY(boat.z);
+    if (x > -10 && y > -10 && x < W + 10 && y < H + 10) {
+      ctx.fillStyle = '#e8dcc0';
+      ctx.strokeStyle = '#1a140a';
+      ctx.beginPath();
+      ctx.moveTo(x - 5 * s, y + 1 * s);
+      ctx.lineTo(x + 5 * s, y + 1 * s);
+      ctx.lineTo(x + 3 * s, y + 4 * s);
+      ctx.lineTo(x - 3 * s, y + 4 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, y + 1 * s);
+      ctx.lineTo(x, y - 6 * s);
+      ctx.lineTo(x + 4 * s, y);
+      ctx.closePath();
+      ctx.fill();
+      if (opts.labels) ctx.fillText('내 배', x, y - 9 * s);
+    }
+  }
+  if (game.ship && game.ship.phase !== 'away') {
+    const sp = game.ship.group.position;
+    const x = toX(sp.x);
+    const y = toY(sp.z);
+    ctx.fillStyle = '#7fc4ff';
+    ctx.beginPath();
+    ctx.arc(x, y, 4.5 * s, 0, Math.PI * 2);
+    ctx.fill();
+    if (opts.labels) ctx.fillText('해풍 상단', x, y - 8 * s);
+  }
+
   // Enemies
   if (opts.enemies) {
     for (const e of game.enemies.list) {
@@ -269,5 +305,5 @@ function drawDungeonMap(ctx: CanvasRenderingContext2D, game: Game, cx: number, c
   ctx.fillStyle = 'rgba(241,230,200,0.7)';
   ctx.font = `${Math.round(11 * s)}px "Noto Sans KR", sans-serif`;
   ctx.textAlign = 'left';
-  ctx.fillText('지하 · 잊혀진 묘소', 8, H - 10);
+  ctx.fillText(`지하 · ${game.dungeon.def.name}`, 8, H - 10);
 }

@@ -109,8 +109,10 @@ export class GrassSystem {
       const x = cx * CHUNK + rng() * CHUNK;
       const z = cz * CHUNK + rng() * CHUNK;
       const b = this.terrain.biomeAt(x, z);
-      if (b !== BIOME.meadow && b !== BIOME.forest && b !== BIOME.highlands) continue;
+      if (b !== BIOME.meadow && b !== BIOME.forest && b !== BIOME.highlands && b !== BIOME.ash) continue;
       if (b === BIOME.highlands && rng() < 0.6) continue;
+      // the ember isle: sparse tufts of dry grass on the ash plains
+      if (b === BIOME.ash && (rng() < 0.75 || this.terrain.forestAt(x, z) < -0.05)) continue;
       const h = this.terrain.heightAt(x, z);
       if (h < 1.6) continue;
       if (this.terrain.slopeAt(x, z) > 0.65) continue;
@@ -120,6 +122,7 @@ export class GrassSystem {
       m4.compose(p.set(x, h - 0.03, z), q, s.set(1, height, 1));
       mats.push(m4.clone());
       this.terrain.colorAt(x, z, c);
+      if (b === BIOME.ash) c.lerp(new THREE.Color(0x9a8a52), 0.6);
       const f = 1.05 + rng() * 0.35;
       cols.push(c.clone().multiplyScalar(f));
     }

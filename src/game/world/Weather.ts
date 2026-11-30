@@ -75,6 +75,8 @@ export class WeatherSystem {
   private thunder: { t: number; vol: number }[] = [];
   private bolt: THREE.Mesh;
   private boltT = 0;
+  /** streak length: long rain lines, short ash flakes */
+  private dropLen = 0.7;
 
   constructor(private game: Game) {
     this.rainPos = new Float32Array(RAIN_COUNT * 6);
@@ -173,7 +175,7 @@ export class WeatherSystem {
     this.rainPos[k + 1] = y;
     this.rainPos[k + 2] = z;
     this.rainPos[k + 3] = x + 0.05;
-    this.rainPos[k + 4] = y - 0.7;
+    this.rainPos[k + 4] = y - this.dropLen;
     this.rainPos[k + 5] = z + 0.05;
   }
 
@@ -205,6 +207,11 @@ export class WeatherSystem {
     const cam = game.camera.position;
     const show = this.rain > 0.05 && !indoorsWorld;
     this.rainLines.visible = show;
+    const wantLen = ember ? 0.14 : 0.7;
+    if (wantLen !== this.dropLen) {
+      this.dropLen = wantLen;
+      for (let i = 0; i < RAIN_COUNT; i++) this.seedDrop(i, Math.random() * RAIN_BOX.h);
+    }
     if (show) {
       // ash drifts down slowly and grey; rain falls fast and blue-white
       this.rainMat.color.setHex(ember ? 0x8a807a : 0xaab8cc);
