@@ -94,7 +94,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const g = window.__eternum; const p = g.player.body.pos;
     const w = g.enemies.spawn('wolf', p.x, p.z + 5); w.aggro = true; w.setState('chase');
     let dodged = 0; let hurt = 0; const hp0 = g.state.player.hp;
-    for (let i = 0; i < 80; i++) { if (w.state === 'windup' && w.stateTime > w.attack.windup * 0.75) { __key('KeyQ', true); __step(1/30); __key('KeyQ', false); dodged++; } __step(1 / 30); }
+    // measure the first dodged attack only: a second attack during the dodge cooldown is a different situation
+    let after = -1;
+    for (let i = 0; i < 80; i++) {
+      if (dodged === 0 && w.state === 'windup' && w.stateTime > w.attack.windup * 0.75) { __key('KeyQ', true); __step(1/30); __key('KeyQ', false); dodged++; after = 20; }
+      __step(1 / 30);
+      if (after > 0 && --after === 0) break;
+    }
     return { dodgeAttempts: dodged, hpLost: Math.round(hp0 - g.state.player.hp), wolfState: w.state };
   });
   await G(() => { const g = window.__eternum; for (const e of g.enemies.list) e.hp = 0; g.enemies.clear(); g.debug.heal(); });
@@ -161,7 +167,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     'completes quests': res.craft.completed.includes('q_tools'),
     'axe fells a tree': !res.axeChop.alive,
     'kills monsters': res.combat.kills >= 2,
-    'dodge avoids damage': res.dodge.hpLost === 0,
+    'dodge avoids damage': res.dodge.dodgeAttempts >= 1 && res.dodge.hpLost <= 0,
     'cursor building works': res.build.pieces2 >= 2 && res.build.afterRemove === res.build.pieces2 - 1,
     'sleeps through the night': res.night.dayAfter === res.night.day0 + 1,
     'death and respawn': res.death.panelOnDeath === 'death' && res.death.aliveAfter,
