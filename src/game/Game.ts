@@ -886,7 +886,9 @@ export class Game {
       if (lm.kind === 'chest' && this.state.openedChests.includes(lm.id)) continue;
       const d = Math.hypot(lm.pos.x - p.x, lm.pos.z - p.z);
       if (d > lm.radius || Math.abs(lm.pos.y - p.y) > 3) continue;
-      consider(d - 0.6, { label: lm.label, key: 'E', kind: 'landmark', run: () => this.landmarkInteract(lm) });
+      let label = lm.label;
+      if (lm.kind === 'fish') label = this.fishing ? '낚싯줄을 드리우는 중…' : Inv.count(this.state.player.inventory, 'fishing_rod') ? '얼음 낚시' : '얼음 낚시 (낚싯대 필요)';
+      consider(d - 0.6, { label, key: 'E', kind: 'landmark', run: () => this.landmarkInteract(lm) });
     }
     // Resource nodes
     if (!this.building.active) {
@@ -1752,7 +1754,9 @@ export class Game {
       if ((p.state.x - pp.x) ** 2 + (p.state.z - pp.z) ** 2 < 49) return true;
     }
     const lights = this.inDungeon ? this.dungeon.lights : this.landmarks.lights;
-    for (const l of lights) if (l.intensity > 0 && l.pos.distanceToSquared(pp) < (this.inDungeon ? 30 : 49)) return true;
+    // only flames warm you: blue ice glows and violet crystals don't (warm = red clearly above blue)
+    const warm = (c: number) => (c >> 16) - (c & 0xff) > 0x30;
+    for (const l of lights) if (l.intensity > 0 && warm(l.color) && l.pos.distanceToSquared(pp) < (this.inDungeon ? 30 : 49)) return true;
     return false;
   }
 

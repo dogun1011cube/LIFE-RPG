@@ -32,6 +32,8 @@ export interface IslandOptions {
   style: IslandStyle;
 }
 
+/** The sheltered cove of the frost isle's landing (kept free of glacier). */
+export const FROST_COVE = { x: FROST_ISLE.cx + 65, z: FROST_ISLE.cz - 120, r: 70 };
 /** The frozen lake on the frost isle (world coordinates): its basin is below sea level and covered in ice. */
 export const FROZEN_LAKE = { x: FROST_ISLE.cx + 45, z: FROST_ISLE.cz + 40, r: 26 };
 
@@ -186,7 +188,9 @@ export class IslandTerrain {
     const coast = smoothstep(1.02, 0.78, d);
     let h = 3.6 + fbm(n, x * 0.007 + 5, z * 0.007 + 9, 4) * 4.2 + fbm(n, x * 0.03, z * 0.03, 2) * 0.6;
     // the glacier range rises in the north-west half
-    const mask = smoothstep(40, -90, x + z + fbm(n, x * 0.006 + 80, z * 0.006, 3) * 45);
+    // ...but leaves a calm tundra cove around the landing on the north shore
+    const cove = smoothstep(FROST_COVE.r * 0.45, FROST_COVE.r, Math.hypot(x - (FROST_COVE.x - this.cx), z - (FROST_COVE.z - this.cz)));
+    const mask = smoothstep(40, -90, x + z + fbm(n, x * 0.006 + 80, z * 0.006, 3) * 45) * cove;
     this.lastMask = mask;
     h += mask * (ridged(n, x * 0.011 + 200, z * 0.011 - 50, 5) * 46 + 4);
     // frozen lake basin (filled with ice above the sea)

@@ -219,7 +219,7 @@ export class WeatherSystem {
     env.overcast = indoorsWorld ? 0 : this.overcast;
     env.ashTint = ember ? 1 : 0;
     env.frostTint = frost ? 1 : 0;
-    env.weatherFog = indoorsWorld ? 0 : Math.max(this.fog, this.rain * 0.35) + (frost && this.kind === 'storm' ? 0.35 : 0);
+    env.weatherFog = indoorsWorld ? 0 : Math.max(this.fog, this.rain * 0.35) + (frost && this.kind === 'storm' ? 0.65 : 0); // a blizzard swallows the horizon
     env.flash = this.flash;
 
     // rain streaks follow the camera

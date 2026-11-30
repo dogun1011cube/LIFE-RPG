@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MAP_REGION, WORLD } from '../config';
-import type { Terrain } from '../world/Terrain';
+import { FROZEN_LAKE, type Terrain } from '../world/Terrain';
 
 /** Pre-renders a shaded overview image of the terrain used by the minimap and world map. */
 export function renderMapImage(terrain: Terrain, size = 512): HTMLCanvasElement {
@@ -18,7 +18,9 @@ export function renderMapImage(terrain: Terrain, size = 512): HTMLCanvasElement 
       const x = MAP_REGION.cx + ((i + 0.5) / size - 0.5) * MAP_REGION.size;
       const z = MAP_REGION.cz + ((j + 0.5) / size - 0.5) * MAP_REGION.size;
       const h = terrain.heightAt(x, z);
-      if (h < WORLD.waterLevel) {
+      if (h < WORLD.waterLevel && Math.hypot(x - FROZEN_LAKE.x, z - FROZEN_LAKE.z) < FROZEN_LAKE.r + 2) {
+        col.setHex(0xa8d4e6); // the frozen lake: ice, not water
+      } else if (h < WORLD.waterLevel) {
         const d = Math.min(1, (WORLD.waterLevel - h) / 10);
         col.copy(shallow).lerp(deep, d);
       } else {
