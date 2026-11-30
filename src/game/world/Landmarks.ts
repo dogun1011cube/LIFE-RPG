@@ -6,9 +6,9 @@ import type { CollisionWorld, BoxCollider } from './Colliders';
 import { boxGeo, woodTexture, clothTexture, glowTexture } from './textures';
 import { createCampfire, createChest, createFlame, ruinStoneMaterial, type Flame } from './props';
 import { BRAZIERS, LAVA_POOLS } from '../data/ember';
-import { VOLCANO } from './Terrain';
+import { FROZEN_LAKE, VOLCANO } from './Terrain';
 
-export type LandmarkInteractKind = 'lore' | 'chest' | 'altar' | 'station' | 'dungeon' | 'brazier' | 'seal';
+export type LandmarkInteractKind = 'lore' | 'chest' | 'altar' | 'station' | 'dungeon' | 'brazier' | 'seal' | 'fish';
 
 export interface LandmarkInteractable {
   id: string;
@@ -369,6 +369,119 @@ export class Landmarks {
         this.tablet(loc, cx + 4.2, cz + 4, -0.5);
         break;
       }
+      case 'hut': {
+        // a snowed-in log cabin with a smoking chimney and a fire pit
+        const logMat = new THREE.MeshStandardMaterial({ color: 0x7a5232, map: woodTexture('#6a4426'), roughness: 0.9 });
+        const snowMat = new THREE.MeshStandardMaterial({ color: 0xeef3f8, roughness: 0.9 });
+        const hx = cx - 3;
+        const hz = cz - 3;
+        const hy = this.y(hx, hz);
+        this.box(5.2, 2.6, 4.2, hx, hy - 0.2, hz, logMat, 0.2);
+        const roofL = new THREE.Mesh(boxGeo(5.8, 0.25, 2.8, 2), snowMat);
+        roofL.position.set(hx, hy + 3.0, hz + 1.0);
+        roofL.rotation.set(0.62, 0.2, 0);
+        const roofR = roofL.clone();
+        roofR.position.set(hx, hy + 3.0, hz - 1.0);
+        roofR.rotation.set(-0.62, 0.2, 0);
+        this.group.add(roofL, roofR);
+        this.box(0.7, 2.2, 0.7, hx + 1.6, hy + 2.2, hz - 0.8, this.darkStone, 0.2, false);
+        const door = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.8), new THREE.MeshStandardMaterial({ color: 0x3a2618 }));
+        door.position.set(hx + Math.sin(0.2) * 2.13, hy + 0.9, hz + Math.cos(0.2) * 2.13);
+        door.rotation.y = 0.2;
+        this.group.add(door);
+        for (let i = 0; i < 6; i++) {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x9a948c, transparent: true, opacity: 0.3, depthWrite: false }));
+          sp.position.set(hx + 1.6, hy + 4.8 + i * 1.6, hz - 0.8);
+          sp.scale.setScalar(1.5 + i * 0.8);
+          sp.userData.phase = i / 6;
+          sp.userData.chimney = [hx + 1.6, hy + 4.4, hz - 0.8];
+          this.smoke.push(sp);
+          this.group.add(sp);
+        }
+        const { group, flame } = createCampfire();
+        group.position.set(cx + 2, this.y(cx + 2, cz + 2), cz + 2);
+        this.group.add(group);
+        this.flames.push(flame);
+        this.colliders.add({ kind: 'circle', x: cx + 2, z: cz + 2, r: 0.6, minY: base - 1, maxY: base + 0.4, owner: 'landmark' });
+        this.lights.push({ pos: new THREE.Vector3(cx + 2, this.y(cx + 2, cz + 2) + 1, cz + 2), color: 0xff8a3a, intensity: 18, distance: 16 });
+        this.safeZones.push({ x: cx, z: cz, r: 24 });
+        this.interactables.push({ id: 'hut_fire', kind: 'station', locationId: loc.id, pos: new THREE.Vector3(cx + 2, base + 0.5, cz + 2), radius: 2.4, label: '요리하기: 모닥불' });
+        // fur drying rack
+        for (const x of [-0.9, 0.9]) this.cylinder(0.06, 1.8, cx + 4 + x, this.y(cx + 4, cz - 2), cz - 2, this.wood, false, 6);
+        const pelt = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.0), new THREE.MeshStandardMaterial({ color: 0xc8b8a0, roughness: 1, side: THREE.DoubleSide }));
+        pelt.position.set(cx + 4, this.y(cx + 4, cz - 2) + 1.2, cz - 2);
+        this.group.add(pelt);
+        this.chest(loc, cx - 5.5, cz + 1.5, 0.4);
+        this.tablet(loc, cx + 1, cz + 5, 0.3);
+        break;
+      }
+      case 'lake': {
+        // a sheet of ice over the sunken basin, walkable, with fishing holes
+        const r = FROZEN_LAKE.r + 2;
+        const iceMat = new THREE.MeshStandardMaterial({ color: 0xcfeaf8, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.88 });
+        const ice = new THREE.Mesh(new THREE.CircleGeometry(r, 40), iceMat);
+        ice.rotation.x = -Math.PI / 2;
+        ice.position.set(FROZEN_LAKE.x, 0.08, FROZEN_LAKE.z);
+        ice.receiveShadow = true;
+        this.group.add(ice);
+        const bands = 9;
+        const w = (2 * r) / bands;
+        for (let k = 0; k < bands; k++) {
+          const z0 = FROZEN_LAKE.z - r + k * w;
+          const zc = Math.abs(z0 + w / 2 - FROZEN_LAKE.z);
+          const half = Math.sqrt(Math.max(0, r * r - zc * zc));
+          this.colliders.add({ kind: 'box', minX: FROZEN_LAKE.x - half, maxX: FROZEN_LAKE.x + half, minZ: z0, maxZ: z0 + w, minY: -4, maxY: 0.08, owner: 'landmark' });
+        }
+        const holeMat = new THREE.MeshBasicMaterial({ color: 0x0a2a3a });
+        for (const [ox, oz] of [
+          [-6, -4],
+          [5, 3],
+          [-2, 9],
+        ] as const) {
+          const hole = new THREE.Mesh(new THREE.CircleGeometry(0.6, 16), holeMat);
+          hole.rotation.x = -Math.PI / 2;
+          hole.position.set(FROZEN_LAKE.x + ox, 0.1, FROZEN_LAKE.z + oz);
+          this.group.add(hole);
+          this.interactables.push({ id: `fish_${ox}_${oz}`, kind: 'fish', locationId: loc.id, pos: new THREE.Vector3(FROZEN_LAKE.x + ox, 0.6, FROZEN_LAKE.z + oz), radius: 2.0, label: '얼음 낚시 (낚싯대 필요)' });
+        }
+        this.tablet(loc, FROZEN_LAKE.x - r - 3, FROZEN_LAKE.z + 2, Math.PI / 2);
+        break;
+      }
+      case 'keep': {
+        // the ruined, ice-bound fortress: broken walls, two towers and a frozen gate
+        const iceStone = new THREE.MeshStandardMaterial({ color: 0xffffff, map: woodTexture('#9aaab8'), roughness: 0.6 });
+        const iceMat = new THREE.MeshStandardMaterial({ color: 0xbfe6f8, roughness: 0.1, transparent: true, opacity: 0.8, emissive: 0x2a6a8a, emissiveIntensity: 0.3 });
+        for (const [ox, oz, w, h, d] of [
+          [-7, -2, 6, 6, 1.6],
+          [7, -2, 6, 5.2, 1.6],
+          [-10, -7, 1.6, 4.5, 8],
+          [10, -7, 1.6, 3.6, 8],
+        ] as const) this.box(w, h, d, cx + ox, base - 0.3, cz + oz, this.darkStone);
+        for (const ox of [-4.2, 4.2]) {
+          this.cylinder(1.6, 9, cx + ox, base - 0.3, cz - 1, this.darkStone, true, 8);
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(1.9, 2.4, 8), iceMat);
+          cap.position.set(cx + ox, base + 9.8, cz - 1);
+          this.group.add(cap);
+        }
+        this.box(4.4, 1.4, 1.8, cx, base + 4.6, cz - 1, this.darkStone, 0, false);
+        const gate = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4.6), iceMat);
+        gate.position.set(cx, base + 2.3, cz - 0.05);
+        this.group.add(gate);
+        const dark = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.4), new THREE.MeshBasicMaterial({ color: 0x06121a }));
+        dark.position.set(cx, base + 2.2, cz - 0.4);
+        this.group.add(dark);
+        for (let i = 0; i < 7; i++) {
+          const ic = new THREE.Mesh(new THREE.ConeGeometry(0.15 + (i % 3) * 0.06, 0.8 + (i % 4) * 0.3, 5), iceMat);
+          ic.rotation.x = Math.PI;
+          ic.position.set(cx - 1.8 + i * 0.6, base + 3.7 - (i % 4) * 0.15, cz + 0.05);
+          this.group.add(ic);
+        }
+        void iceStone;
+        this.lights.push({ pos: new THREE.Vector3(cx, base + 2.5, cz + 1.5), color: 0x8ad8ff, intensity: 10, distance: 12 });
+        this.interactables.push({ id: 'keep_door', kind: 'dungeon', locationId: loc.id, pos: new THREE.Vector3(cx, base + 1, cz + 0.8), radius: 2.8, label: '얼어붙은 성채로 들어가기' });
+        this.tablet(loc, cx + 4.5, cz + 4.5, -0.5);
+        break;
+      }
       case 'landing': {
         const { group, flame } = createCampfire();
         group.position.set(cx, base, cz);
@@ -567,6 +680,14 @@ export class Landmarks {
     for (const f of this.flames) f.update(this.time);
     for (const m of this.lavaMats) m.emissiveIntensity = 1.4 + Math.sin(this.time * 1.7) * 0.35;
     for (const sp of this.smoke) {
+      const ch = sp.userData.chimney as [number, number, number] | undefined;
+      if (ch) {
+        const k = (this.time * 0.12 + (sp.userData.phase as number)) % 1;
+        sp.position.set(ch[0] + k * 1.5, ch[1] + k * 9, ch[2]);
+        sp.scale.setScalar(1 + k * 4);
+        (sp.material as THREE.SpriteMaterial).opacity = 0.35 * (1 - k);
+        continue;
+      }
       const k = (this.time * 0.04 + (sp.userData.phase as number)) % 1;
       sp.position.y = VOLCANO.floor + 4 + k * 40;
       sp.scale.setScalar(6 + k * 22);

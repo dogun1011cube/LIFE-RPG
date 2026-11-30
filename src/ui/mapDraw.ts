@@ -267,7 +267,7 @@ function drawDungeonMap(ctx: CanvasRenderingContext2D, game: Game, cx: number, c
   const D = game.dungeon;
   for (const lv of D.def.lava ?? []) {
     const [x0, x1, z0, z1] = lv.rect;
-    ctx.fillStyle = lv.cooled && D.gateOpen ? '#3a302c' : '#ff5a1a';
+    ctx.fillStyle = lv.kind === 'ice' ? '#5ab8e8' : lv.cooled && D.gateOpen ? '#3a302c' : '#ff5a1a';
     ctx.fillRect(toX(D.origin.x + x0), toY(D.origin.z + z0), ((x1 - x0) / span) * W, ((z1 - z0) / spanZ) * H);
   }
   if (!D.gateOpen) {
@@ -277,7 +277,7 @@ function drawDungeonMap(ctx: CanvasRenderingContext2D, game: Game, cx: number, c
   }
   for (const it of game.dungeon.interactables) {
     if (it.kind === 'chest' && game.state.openedChests.includes(it.id)) continue;
-    ctx.fillStyle = it.kind === 'portal' ? '#5fe0f0' : it.kind === 'chest' ? '#ffd27a' : it.kind === 'lever' || it.kind === 'valve' ? (D.pulled.includes(it.symbol ?? it.id) ? '#7fd36a' : '#e9c46a') : '#bfb6a0';
+    ctx.fillStyle = it.kind === 'portal' ? '#5fe0f0' : it.kind === 'chest' ? '#ffd27a' : it.kind === 'lever' || it.kind === 'valve' || it.kind === 'brazier' ? (D.pulled.includes(it.symbol ?? it.id) ? '#7fd36a' : '#e9c46a') : '#bfb6a0';
     ctx.beginPath();
     ctx.arc(toX(it.pos.x), toY(it.pos.z), 3 * s, 0, Math.PI * 2);
     ctx.fill();

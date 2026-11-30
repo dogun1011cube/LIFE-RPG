@@ -59,6 +59,8 @@ const STORM_HOR = new THREE.Color(0x868c94);
 const FLASH = new THREE.Color(0xdde6ff);
 const ASH_TOP = new THREE.Color(0x4a3a34);
 const ASH_HOR = new THREE.Color(0x8a6a58);
+const FROST_TOP = new THREE.Color(0x8a9aac);
+const FROST_HOR = new THREE.Color(0xd6e2ee);
 
 /** Day/night cycle, sky dome, sun/moon light, hemisphere light and fog. */
 export class Environment {
@@ -86,6 +88,8 @@ export class Environment {
   flash = 0;
   /** 1 on the ember isle: clouds are ash, reddish brown */
   ashTint = 0;
+  /** 1 on the frost isle: pale, snowy sky */
+  frostTint = 0;
   private black = new THREE.Color(0x040406);
 
   constructor(private scene: THREE.Scene) {
@@ -193,8 +197,8 @@ export class Environment {
     const oc = this.overcast;
     if (oc > 0.001) {
       const lum = 0.12 + 0.88 * this.daylight;
-      const st = STORM_TOP.clone().lerp(ASH_TOP, this.ashTint).multiplyScalar(lum);
-      const sh = STORM_HOR.clone().lerp(ASH_HOR, this.ashTint).multiplyScalar(lum);
+      const st = STORM_TOP.clone().lerp(ASH_TOP, this.ashTint).lerp(FROST_TOP, this.frostTint).multiplyScalar(lum);
+      const sh = STORM_HOR.clone().lerp(ASH_HOR, this.ashTint).lerp(FROST_HOR, this.frostTint).multiplyScalar(lum);
       top.lerp(st, oc * 0.85);
       hor.lerp(sh, oc * 0.8);
     }

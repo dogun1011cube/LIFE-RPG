@@ -10,7 +10,7 @@ import { DUNGEONS, type DungeonDef, type LeverSymbol } from '../data/dungeons';
 export const DUNGEON_ORIGIN = new THREE.Vector3(...DUNGEONS.crypt.origin);
 const CELL = 2;
 
-export type DungeonInteractKind = 'lever' | 'valve' | 'portal' | 'chest' | 'lore';
+export type DungeonInteractKind = 'lever' | 'valve' | 'brazier' | 'portal' | 'chest' | 'lore';
 
 export interface DungeonInteractable {
   id: string;
@@ -58,7 +58,12 @@ export class Dungeon {
   private crackWall: THREE.Mesh | null = null;
   private crackCollider: BoxCollider | null = null;
   private handles = new Map<string, THREE.Object3D>();
-  private lavaMats: { mat: THREE.MeshStandardMaterial; cools: boolean }[] = [];
+  private lavaMats: { mat: THREE.MeshStandardMaterial; cools: boolean; ice: boolean }[] = [];
+  /** timed brazier puzzle: when each brazier was lit, and its flame/light */
+  private litAt = new Map<string, number>();
+  private brazierFx = new Map<string, { flame: Flame; light: LightSource }>();
+  /** called when a puzzle brazier burns out before the puzzle is solved */
+  onBurnOut?: (id: string) => void;
   private time = 0;
   private resetTimer = 0;
 
@@ -202,7 +207,12 @@ export class Dungeon {
     const gd = this.def.gate;
     const gate = new THREE.Group();
     const valves = this.def.puzzle.kind === 'valves';
-    if (valves) {
+    if (this.def.puzzle.kind === 'braziers') {
+      // a wall of ice that melts away
+      const ice = new THREE.Mesh(boxGeo(gd.width, gd.height, 0.8, 2), new THREE.MeshStandardMaterial({ color: 0xbfe6f8, roughness: 0.1, transparent: true, opacity: 0.75, emissive: 0x2a6a8a, emissiveIntensity: 0.4 }));
+      ice.position.y = gd.height / 2;
+      gate.add(ice);
+    } else if (valves) {
       // a basalt slab door
       const slab = new THREE.Mesh(boxGeo(gd.width, gd.height, 0.5, 2), new THREE.MeshStandardMaterial({ color: 0xffffff, map: stoneTexture('#2e2826', true), roughness: 0.9 }));
       slab.position.y = gd.height / 2;
@@ -354,6 +364,42 @@ export class Dungeon {
     this.interactables.push({ id, kind: 'valve', pos: this.w(lx, lz, 1), radius: 2.3, label: '냉각 밸브 돌리기' });
   }
 
+  /** A puzzle brazier: unlit until the player lights it; it burns out after the window. */
+  private puzzleBrazier(id: string, lx: number, lz: number) {
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.32, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.5, roughness: 0.4 }));
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 1.2, 8), new THREE.MeshStandardMaterial({ color: 0x2a3038, metalness: 0.4 }));
+    const p = this.w(lx, lz);
+    stand.position.set(p.x, p.y + 0.6, p.z);
+    bowl.position.set(p.x, p.y + 1.35, p.z);
+    this.group.add(stand, bowl);
+    const flame = createFlame(1.2);
+    flame.group.position.set(p.x, p.y + 1.5, p.z);
+    flame.group.visible = false;
+    this.group.add(flame.group);
+    this.flames.push(flame);
+    const light: LightSource = { pos: new THREE.Vector3(p.x, p.y + 2.5, p.z), color: 0xffa050, intensity: 0, distance: 20 };
+    this.lights.push(light);
+    this.brazierFx.set(id, { flame, light });
+    this.addBoxCollider(lx - 0.55, 0, lz - 0.55, lx + 0.55, 1.6, lz + 0.55);
+    this.interactables.push({ id, kind: 'brazier', pos: this.w(lx, lz, 1), radius: 2.4, label: '화로에 불 붙이기' });
+  }
+
+  private setBrazier(id: string, lit: boolean) {
+    const fx = this.brazierFx.get(id);
+    if (!fx) return;
+    fx.flame.group.visible = lit;
+    fx.light.intensity = lit ? 30 : 0;
+    const it = this.interactables.find((i) => i.id === id);
+    if (it) it.label = lit ? '타오르는 화로' : '화로에 불 붙이기';
+  }
+
+  /** Seconds left before a lit puzzle brazier burns out (0 if unlit). */
+  brazierTimeLeft(id: string): number {
+    const t = this.litAt.get(id);
+    if (t === undefined || this.def.puzzle.kind !== 'braziers') return 0;
+    return Math.max(0, this.def.puzzle.window - (this.time - t));
+  }
+
   private pillar(lx: number, lz: number, h: number) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, h, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, map: stoneTexture(this.def.theme.wall, true), roughness: 0.95 }));
     m.position.copy(this.w(lx, lz, h / 2));
@@ -396,8 +442,10 @@ export class Dungeon {
     for (const [x, z, h] of def.pillars) this.pillar(x, z, h);
     for (const [x, z] of def.braziers) this.brazier(x, z);
     for (const c of def.chests) this.chest(c.id, c.at[0], c.at[1], c.rot, c.label);
-    if (def.puzzle.kind === 'levers') for (const l of def.puzzle.levers) this.lever(l.symbol, l.at[0], l.at[1], l.rot);
-    else for (const v of def.puzzle.valves) this.valve(v.id, v.at[0], v.at[1], v.rot);
+    const pz = def.puzzle;
+    if (pz.kind === 'levers') for (const l of pz.levers) this.lever(l.symbol, l.at[0], l.at[1], l.rot);
+    else if (pz.kind === 'valves') for (const v of pz.valves) this.valve(v.id, v.at[0], v.at[1], v.rot);
+    else for (const b of pz.braziers) this.puzzleBrazier(b.id, b.at[0], b.at[1]);
     // lore slab
     const L = def.lore;
     const slab = new THREE.Mesh(boxGeo(1.2, 1.6, 0.25, 2), new THREE.MeshStandardMaterial({ color: 0x7d776c, roughness: 0.95 }));
@@ -408,8 +456,11 @@ export class Dungeon {
     // lava strips
     for (const lv of def.lava ?? []) {
       const [x0, x1, z0, z1] = lv.rect;
-      const mat = new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff4a0a, emissiveIntensity: 1.6, roughness: 0.6 });
-      this.lavaMats.push({ mat, cools: !!lv.cooled });
+      const ice = lv.kind === 'ice';
+      const mat = ice
+        ? new THREE.MeshStandardMaterial({ color: 0x2a6a8a, emissive: 0x1a4a6a, emissiveIntensity: 0.6, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.85 })
+        : new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff4a0a, emissiveIntensity: 1.6, roughness: 0.6 });
+      this.lavaMats.push({ mat, cools: !!lv.cooled, ice });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0, 4, 4), mat);
       m.rotation.x = -Math.PI / 2;
       m.position.copy(this.w((x0 + x1) / 2, (z0 + z1) / 2, 0.04));
@@ -417,7 +468,7 @@ export class Dungeon {
       for (let i = 0; i <= Math.floor((x1 - x0) / 8); i++) {
         const lx = x0 + 2 + i * 8;
         if (lx > x1) break;
-        this.lights.push({ pos: this.w(lx, (z0 + z1) / 2, 1.2), color: 0xff5a1a, intensity: 18, distance: 14 });
+        this.lights.push({ pos: this.w(lx, (z0 + z1) / 2, 1.2), color: ice ? 0x5ab8e8 : 0xff5a1a, intensity: ice ? 6 : 18, distance: 14 });
       }
     }
     // decorations
@@ -429,6 +480,27 @@ export class Dungeon {
         sarc.castShadow = true;
         this.group.add(sarc);
         this.addBoxCollider(d.at[0] - 1.2, 0, d.at[1] - 0.6, d.at[0] + 1.2, 1.0, d.at[1] + 0.6);
+      } else if (d.kind === 'icicle') {
+        const iceMat = new THREE.MeshStandardMaterial({ color: 0xcfeefc, roughness: 0.1, transparent: true, opacity: 0.85, emissive: 0x2a6a8a, emissiveIntensity: 0.35 });
+        const ceil = this.heightAtCell(Math.floor(d.at[0] / CELL), Math.floor(d.at[1] / CELL));
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const len = (1.2 + (i % 3) * 0.6) * s;
+          const ic = new THREE.Mesh(new THREE.ConeGeometry(0.16 * s, len, 5), iceMat);
+          ic.rotation.x = Math.PI;
+          ic.position.copy(this.w(d.at[0] + Math.cos(a) * 0.8 * s, d.at[1] + Math.sin(a) * 0.8 * s, ceil - len / 2));
+          this.group.add(ic);
+        }
+        // a frozen cluster on the floor below
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + 0.4;
+          const c = new THREE.Mesh(new THREE.ConeGeometry(0.2 * s, (0.8 + (i % 2) * 0.5) * s, 4), iceMat);
+          c.position.copy(this.w(d.at[0] + Math.cos(a) * 0.35 * s, d.at[1] + Math.sin(a) * 0.35 * s, 0.4 * s));
+          c.rotation.set(Math.sin(a) * 0.35, 0, Math.cos(a) * 0.35);
+          this.group.add(c);
+        }
+        const O = this.origin;
+        this.colliders.add({ kind: 'circle', x: O.x + d.at[0], z: O.z + d.at[1], r: 0.55 * s, minY: O.y - 1, maxY: O.y + 1.2 * s, owner: 'dungeon' });
       } else if (d.kind === 'stalagmite') {
         const m = new THREE.Mesh(new THREE.ConeGeometry(0.7 * s, 2.6 * s, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, map: stoneTexture(def.theme.wall), roughness: 0.95, flatShading: true }));
         m.position.copy(this.w(d.at[0], d.at[1], 1.3 * s));
@@ -490,15 +562,20 @@ export class Dungeon {
 
   /** Is this (world) point on burning lava? */
   lavaAt(pos: THREE.Vector3): boolean {
-    if (pos.y > this.origin.y + 0.6) return false;
+    return this.hazardAt(pos) === 'lava';
+  }
+
+  /** Lava or freezing water under this point (null = safe floor). */
+  hazardAt(pos: THREE.Vector3): 'lava' | 'ice' | null {
+    if (pos.y > this.origin.y + 0.6) return null;
     const lx = pos.x - this.origin.x;
     const lz = pos.z - this.origin.z;
     for (const lv of this.def.lava ?? []) {
       if (lv.cooled && this.gateOpen) continue;
       const [x0, x1, z0, z1] = lv.rect;
-      if (lx > x0 && lx < x1 && lz > z0 && lz < z1) return true;
+      if (lx > x0 && lx < x1 && lz > z0 && lz < z1) return lv.kind ?? 'lava';
     }
-    return false;
+    return null;
   }
 
   /** Called on each entry. */
@@ -522,12 +599,15 @@ export class Dungeon {
       if (id.startsWith('valve')) h.rotation.z = 0;
       else h.rotation.x = -0.6;
     }
+    this.litAt.clear();
+    for (const id of this.brazierFx.keys()) this.setBrazier(id, false);
+    this.gate.scale.set(1, 1, 1);
     this.setLava(false);
   }
 
   private setLava(cooled: boolean) {
     for (const l of this.lavaMats) {
-      if (!l.cools) continue;
+      if (!l.cools || l.ice) continue;
       l.mat.color.setHex(cooled ? 0x3a302c : 0xff5a1a);
       l.mat.emissive.setHex(cooled ? 0x2a0a00 : 0xff4a0a);
       l.mat.emissiveIntensity = cooled ? 0.4 : 1.6;
@@ -554,6 +634,15 @@ export class Dungeon {
         return 'wrong';
       }
       if (this.pulled.length === pz.order.length) {
+        this.openGate();
+        return 'solved';
+      }
+      return 'progress';
+    }
+    if (pz.kind === 'braziers') {
+      this.litAt.set(id, this.time);
+      this.setBrazier(id, true);
+      if (this.pulled.length >= pz.braziers.length) {
         this.openGate();
         return 'solved';
       }
@@ -599,9 +688,24 @@ export class Dungeon {
     this.time += dt;
     for (const f of this.flames) f.update(this.time);
     const gh = this.def.gate.height + 0.1;
-    if (this.gateOpen && this.gateY > -gh) {
+    const pz = this.def.puzzle;
+    if (this.gateOpen && pz.kind === 'braziers') {
+      // the ice wall melts and shrinks away
+      const k = Math.max(0, this.gate.scale.y - dt * 0.5);
+      this.gate.scale.set(Math.max(0.01, k), Math.max(0.01, k), 1);
+      if (k <= 0.02) this.gate.visible = false;
+    } else if (this.gateOpen && this.gateY > -gh) {
       this.gateY = Math.max(-gh, this.gateY - dt * 2.5);
       this.gate.position.y = this.origin.y + this.gateY;
+    } else if (!this.gateOpen) this.gate.visible = true;
+    if (pz.kind === 'braziers' && !this.gateOpen) {
+      for (const [id, t] of [...this.litAt]) {
+        if (this.time - t < pz.window) continue;
+        this.litAt.delete(id);
+        this.pulled = this.pulled.filter((p) => p !== id);
+        this.setBrazier(id, false);
+        this.onBurnOut?.(id);
+      }
     }
     if (this.resetTimer > 0) {
       this.resetTimer -= dt;
@@ -611,6 +715,7 @@ export class Dungeon {
       }
     }
     for (const l of this.lavaMats) {
+      if (l.ice) continue;
       if (l.cools && this.gateOpen) continue;
       const base = l.cools ? 1.6 - 0.4 * this.pulled.length : 1.6;
       l.mat.emissiveIntensity = base + Math.sin(this.time * 1.8) * 0.25;

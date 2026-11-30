@@ -195,6 +195,13 @@ export class Game {
   ship!: TradeShipSystem;
   private seaWarned = 0;
   private lavaWarned = 0;
+  /** ice fishing in progress */
+  fishing: { t: number; x: number; z: number } | null = null;
+  /** cold on the frost isle / in cold dungeons */
+  coldActive = false;
+  private fireNear = false;
+  private fireTimer = 0;
+  private coldStage = 0;
   /** Shelter state, updated once per second: under a roof, near a fire, comfort from furniture. */
   shelter = { indoors: false, heat: false, comfort: 0 };
   private shelterTimer = 0;
@@ -296,7 +303,13 @@ export class Game {
       this.scene.add(l);
     }
     this.dungeons = createDungeons(this.colliders);
-    for (const d of Object.values(this.dungeons)) this.scene.add(d.group);
+    for (const d of Object.values(this.dungeons)) {
+      this.scene.add(d.group);
+      d.onBurnOut = () => {
+        this.events.emit('notify', { text: '화로의 불이 꺼졌다! 네 화로가 한꺼번에 타올라야 한다', kind: 'warn' });
+        this.audio.play('deny');
+      };
+    }
     this.settlement = new SettlementSystem(this);
     this.civ = new CivSystem(this);
     this.defense = new DefenseSystem(this);
@@ -672,7 +685,9 @@ export class Game {
           this.events.emit('banner', { title: e.def.name, subtitle: e.def.bossTitle ?? '', kind: 'boss' });
           this.cameraRig.shake(0.5);
         }
-        if (this.dungeon.lavaAt(pp)) this.burn(simDt);
+        const hz = this.dungeon.hazardAt(pp);
+        if (hz === 'lava') this.burn(simDt);
+        else if (hz === 'ice') this.freeze(simDt);
         if (pp.y < this.dungeon.origin.y - 6) {
           this.player.body.pos.copy(this.dungeon.entryPos);
           this.player.body.vel.set(0, 0, 0);
@@ -685,6 +700,8 @@ export class Game {
       this.weather.update(simDt);
       this.ship.update(simDt);
       this.updateHazards(simDt);
+      this.updateCold(simDt);
+      this.updateFishing(simDt);
       this.villagers.update(simDt);
       setWindowGlow(this.env.isNight ? 1 : 0);
       this.resources.update(simDt, this.state.playTime, pp, this.quality.viewDistance);
@@ -977,6 +994,17 @@ export class Game {
       this.particles.rise(lm.pos, 0xff6a2a, 50, 2);
       this.enemies.summonTitan();
       this.bridge.bump();
+    } else if (lm.kind === 'fish') {
+      if (this.fishing) return;
+      if (!Inv.count(st.player.inventory, 'fishing_rod')) {
+        this.audio.play('deny');
+        this.events.emit('notify', { text: '낚싯대가 필요합니다 (사냥꾼의 오두막을 찾아보자)', kind: 'warn' });
+        return;
+      }
+      const pp = this.player.body.pos;
+      this.fishing = { t: 2.5 + Math.random() * 2, x: pp.x, z: pp.z };
+      this.audio.play('pick', 0.5);
+      this.events.emit('notify', { text: '얼음 구멍에 낚싯줄을 드리웠다… (움직이면 놓친다)', kind: 'info' });
     } else if (lm.kind === 'dungeon') {
       this.enterDungeon(loc.dungeon ?? 'crypt');
     } else if (lm.kind === 'station') {
@@ -1454,6 +1482,8 @@ export class Game {
   damagePlayer(amount: number, from: THREE.Vector3, opts: { knock?: number; slow?: boolean; source?: Enemy; unblockable?: boolean; fire?: boolean } = {}): boolean {
     const pl = this.player;
     if (pl.dead) return false;
+    // frost creatures chill you
+    if (opts.source?.def.frost && this.coldActive) this.state.player.warmth = Math.max(0, (this.state.player.warmth ?? 100) - 6 * (1 - this.coldResist()));
     // fire resistance (불씨 열매) halves fire damage; rain dampens fire creatures
     if (opts.fire || opts.source?.def.fire) {
       if (this.state.player.buffs.some((b) => b.id === 'fire_ward')) amount *= 0.5;
@@ -1668,6 +1698,102 @@ export class Game {
       const w = p.buffs.find((b) => b.id === 'wet');
       if (w) w.time = 30;
       else p.buffs.push({ id: 'wet', time: 30 });
+    }
+  }
+
+  // ── Ice fishing ─────────────────────────────────────────
+  private updateFishing(dt: number) {
+    const f = this.fishing;
+    if (!f) return;
+    const pp = this.player.body.pos;
+    if (this.player.dead || Math.hypot(pp.x - f.x, pp.z - f.z) > 1.5) {
+      this.fishing = null;
+      this.events.emit('notify', { text: '낚싯줄을 거두었다', kind: 'info' });
+      return;
+    }
+    f.t -= dt;
+    if (f.t > 0) return;
+    this.fishing = null;
+    const r = Math.random();
+    const c = this.state.counters;
+    if (r < 0.78) {
+      this.giveItem('trout', 1, 'gather');
+      c['fish:caught'] = (c['fish:caught'] ?? 0) + 1;
+      this.gainXp(8, '낚시');
+      this.audio.play('pickup');
+      this.particles.burst(new THREE.Vector3(pp.x, pp.y + 0.6, pp.z), 0x9ad8ff, 10, 2, 0.08);
+    } else if (r < 0.88) {
+      this.giveItem('frost_crystal', 1, 'gather');
+      c['fish:caught'] = (c['fish:caught'] ?? 0) + 1;
+      this.events.emit('notify', { text: '송어 대신 서리 수정이 걸려 올라왔다!', kind: 'item', icon: 'frost_crystal' });
+    } else this.events.emit('notify', { text: '물고기가 미끼만 물고 달아났다', kind: 'info' });
+    this.quests.check();
+  }
+
+  // ── Cold ────────────────────────────────────────────────
+  /** Cold resistance from armour and trinket (0..0.95). */
+  coldResist(): number {
+    const eq = this.state.player.equipment;
+    const a = eq.armor ? ITEMS[eq.armor]?.armor?.cold ?? 0 : 0;
+    const t = eq.trinket ? ITEMS[eq.trinket]?.trinket?.cold ?? 0 : 0;
+    return Math.min(0.95, a + t);
+  }
+
+  /** A fire within reach warms you (buildings, landmarks, dungeon torches). */
+  private findFire(pp: THREE.Vector3): boolean {
+    for (const p of this.building.pieces.values()) {
+      if (!p.def.light || Math.abs(p.state.y - pp.y) > 4) continue;
+      if ((p.state.x - pp.x) ** 2 + (p.state.z - pp.z) ** 2 < 49) return true;
+    }
+    const lights = this.inDungeon ? this.dungeon.lights : this.landmarks.lights;
+    for (const l of lights) if (l.intensity > 0 && l.pos.distanceToSquared(pp) < (this.inDungeon ? 30 : 49)) return true;
+    return false;
+  }
+
+  private updateCold(dt: number) {
+    const p = this.state.player;
+    if (p.warmth === undefined) p.warmth = 100;
+    if (this.player.dead || dt <= 0) return;
+    const pp = this.player.body.pos;
+    const zone = this.inDungeon ? !!this.dungeon.def.cold : this.terrain.islandId(pp.x, pp.z) === 'frost';
+    this.coldActive = zone;
+    if (!zone) {
+      p.warmth = Math.min(100, p.warmth + 15 * dt);
+      this.coldStage = 0;
+      return;
+    }
+    this.fireTimer -= dt;
+    if (this.fireTimer <= 0) {
+      this.fireTimer = 0.5;
+      this.fireNear = this.findFire(pp);
+    }
+    const warmBuff = p.buffs.some((b) => b.id === 'warm' || b.id === 'fire_ward');
+    let delta: number;
+    if (this.fireNear) delta = 12;
+    else if (this.shelter.indoors) delta = 4;
+    else if (warmBuff) delta = 0.5;
+    else {
+      let rate = this.inDungeon ? 1.6 : (this.env.isNight ? 2.2 : 1.2) * this.weather.coldMult;
+      if (this.player.swimming) rate *= 4;
+      delta = -rate * (1 - this.coldResist());
+    }
+    p.warmth = Math.max(0, Math.min(100, p.warmth + delta * dt));
+    const stage = p.warmth <= 0 ? 3 : p.warmth < 25 ? 2 : p.warmth < 50 ? 1 : 0;
+    if (stage > this.coldStage) {
+      const msg = ['', '몸이 식어 간다. 불 곁이나 실내에서 몸을 녹이자', '손발이 얼어붙는다! 털 외투나 따뜻한 수프가 필요하다', '동상! 체력이 깎이고 몸이 굳는다'][stage];
+      this.events.emit('notify', { text: msg, kind: 'warn' });
+      if (stage === 3) this.audio.play('hurt', 0.5);
+    }
+    this.coldStage = stage;
+    if (p.warmth <= 0) {
+      p.hp -= 3 * dt;
+      this.player.lastHurtAt = this.state.playTime;
+      const slow = p.buffs.find((b) => b.id === 'slow');
+      if (slow) slow.time = Math.max(slow.time, 1);
+      else p.buffs.push({ id: 'slow', time: 1 });
+      const c = this.state.counters;
+      c['cold:frostbite'] = (c['cold:frostbite'] ?? 0) + dt;
+      if (p.hp <= 0) this.damagePlayer(9999, pp.clone(), { unblockable: true });
     }
   }
 
@@ -2021,6 +2147,23 @@ export class Game {
     this.bridge.bump();
   }
 
+  /** Freezing water: hurts, slows and steals warmth. */
+  private freeze(dt: number) {
+    const p = this.state.player;
+    p.hp -= 12 * dt;
+    p.warmth = Math.max(0, (p.warmth ?? 100) - 25 * dt * (1 - this.coldResist()));
+    this.player.lastHurtAt = this.state.playTime;
+    const slow = p.buffs.find((b) => b.id === 'slow');
+    if (slow) slow.time = Math.max(slow.time, 1.2);
+    else p.buffs.push({ id: 'slow', time: 1.2 });
+    if (this.state.playTime - this.lavaWarned > 3) {
+      this.lavaWarned = this.state.playTime;
+      this.events.emit('notify', { text: '얼음물이 뼛속까지 스며든다!', kind: 'warn' });
+      this.audio.play('hurt', 0.5);
+    }
+    if (p.hp <= 0) this.damagePlayer(9999, this.player.body.pos.clone(), { unblockable: true });
+  }
+
   /** Lava burns (halved by fire resistance); shared by the crater and dungeons. */
   private burn(dt: number) {
     const p = this.state.player;
@@ -2047,12 +2190,13 @@ export class Game {
         st.loreRead.push(def.lore.id);
         this.gainXp(20, '고대의 기록');
       }
-    } else if (it.kind === 'lever' || it.kind === 'valve') {
+    } else if (it.kind === 'lever' || it.kind === 'valve' || it.kind === 'brazier') {
       const r = D.usePuzzle(it.kind === 'lever' && it.symbol ? it.symbol : it.id);
-      if (r === 'already') this.events.emit('notify', { text: it.kind === 'valve' ? '이미 돌아가 있다' : '이미 당겨져 있다', kind: 'info' });
+      if (r === 'already') this.events.emit('notify', { text: it.kind === 'valve' ? '이미 돌아가 있다' : it.kind === 'brazier' ? `이미 타오르고 있다 (남은 시간 ${Math.ceil(D.brazierTimeLeft(it.id))}초)` : '이미 당겨져 있다', kind: 'info' });
       else if (r === 'progress') {
         this.audio.play('door');
-        const n = def.puzzle.kind === 'valves' ? ` (${D.pulled.length}/${def.puzzle.valves.length})` : '';
+        const pz = def.puzzle;
+        const n = pz.kind === 'valves' ? ` (${D.pulled.length}/${pz.valves.length})` : pz.kind === 'braziers' ? ` (${D.pulled.length}/${pz.braziers.length} · 하나에 ${pz.window}초)` : '';
         this.events.emit('notify', { text: def.puzzleHints.progress + n, kind: 'info' });
       } else if (r === 'wrong') {
         this.audio.play('deny');

@@ -1,6 +1,6 @@
 import type { Cost } from './recipes';
 
-export type LocationKind = 'camp' | 'tower' | 'stones' | 'shrine' | 'crystal' | 'wreck' | 'crypt' | 'landing' | 'outpost' | 'crater' | 'cave';
+export type LocationKind = 'camp' | 'tower' | 'stones' | 'shrine' | 'crystal' | 'wreck' | 'crypt' | 'landing' | 'outpost' | 'crater' | 'cave' | 'hut' | 'lake' | 'keep';
 
 export interface LocationDef {
   id: string;
@@ -123,6 +123,30 @@ export const LOCATIONS: LocationDef[] = [
       title: '동굴 입구의 표식',
       text: '탐험대가 바위에 새긴 표식이 있다.\n\n"안쪽에 용암 강이 흐른다. 옛 물길의 밸브를 돌리면 강이 식는다. 그 너머의 검은 파수꾼은 아직 아무도 쓰러뜨리지 못했다."',
     },
+  },
+  // ── 서리 섬 ─────────────────────────────────────────────
+  {
+    id: 'frost_landing', name: '자갈 해안 상륙지', subtitle: '서리 섬에 닿은 첫 발자국', kind: 'landing', x: -585, z: 628, discoverRadius: 20, flatRadius: 12, flatHeight: 1.7, xp: 150, reveals: 'hunter_hut',
+    lore: {
+      title: '얼어붙은 표지판',
+      text: '"여기서부터는 추위가 적이다. 불 곁을 떠나면 체온이 떨어지고, 밤과 눈보라는 더 혹독하다.\n\n늑대 가죽으로 털 외투를 지어 입어라. 눈딸기와 고기로 끓인 수프는 한동안 몸을 데워 준다.\n\n남쪽 툰드라에 사냥꾼의 오두막이 있다."',
+    },
+  },
+  {
+    id: 'hunter_hut', name: '사냥꾼의 오두막', subtitle: '설원 한가운데 피어오르는 연기', kind: 'hut', x: -578, z: 718, discoverRadius: 20, flatRadius: 13, xp: 150, reveals: 'frost_keep',
+    lore: {
+      title: '사냥꾼의 일지',
+      text: '"동쪽 얼어붙은 호수에는 얼음 구멍이 있다. 낚싯대만 있으면 송어가 잡힌다.\n\n빙하 산맥의 은광맥은 철 곡괭이로나 깨진다. 은과 서리 수정으로 벼린 검은 베는 것마다 얼려 버린다고 들었다.\n\n북서쪽 빙하 위의 성채에는 서리 마녀가 산다. 성채 안의 화로 넷은 오래 타지 않는다. 한꺼번에 불을 붙여야 얼음 문이 녹는다."',
+    },
+    chest: { items: [{ item: 'fishing_rod', qty: 1 }, { item: 'hot_soup', qty: 2 }, { item: 'wolf_pelt', qty: 3 }, { item: 'leather', qty: 2 }] },
+  },
+  {
+    id: 'frozen_lake', name: '얼어붙은 호수', subtitle: '얼음 아래로 송어가 헤엄친다', kind: 'lake', x: -605, z: 790, discoverRadius: 30, flatRadius: 0, xp: 100,
+    lore: { title: '얼음 위의 표식', text: '누군가 얼음에 구멍을 뚫어 두었다. 낚싯대를 드리우면 무언가 걸릴 것 같다.' },
+  },
+  {
+    id: 'frost_keep', name: '얼어붙은 성채', subtitle: '빙하에 갇힌 옛 요새', kind: 'keep', dungeon: 'frozen_keep', x: -690, z: 715, discoverRadius: 24, flatRadius: 16, xp: 150,
+    lore: { title: '성문의 비문', text: '"겨울이 이 성을 삼켰다. 마지막 불꽃이 꺼지는 날, 그녀가 왕좌에 올랐다."' },
   },
 ];
 

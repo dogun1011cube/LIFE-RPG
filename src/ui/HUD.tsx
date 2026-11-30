@@ -51,6 +51,12 @@ function StatusPanel() {
         <Bar value={p.hp} max={st.maxHp} cls="hp" label />
         <Bar value={p.stamina} max={st.maxStamina} cls="stamina" />
         <Bar value={p.mana ?? 0} max={st.maxMana} cls="mana" />
+        {(game.coldActive || (p.warmth ?? 100) < 99) && (
+          <div className="warmth-row" title={`체온 ${Math.round(p.warmth ?? 100)} · 추위 저항 ${Math.round(game.coldResist() * 100)}%`}>
+            <span>❄</span>
+            <Bar value={p.warmth ?? 100} max={100} cls={`warmth ${(p.warmth ?? 100) < 25 ? 'low' : ''}`} />
+          </div>
+        )}
         <div className="buffs">
           {p.buffs.map((b) => (
             <div key={b.id} className={`buff ${b.id === 'slow' ? 'debuff' : ''} ${b.id === 'riposte' ? 'gold' : ''}`} title={BUFF_INFO[b.id]?.name}>
@@ -506,6 +512,13 @@ function KeyHints() {
   );
 }
 
+function FrostVignette() {
+  const game = useGame();
+  const w = game.state.player.warmth ?? 100;
+  if (!game.coldActive || w > 60) return null;
+  return <div className="frost-vignette" style={{ opacity: Math.min(1, (60 - w) / 60) }} />;
+}
+
 export function HUD() {
   const game = useGame();
   const showClickHint = game.ui.panel === null && !game.input.locked && !game.player.dead;
@@ -515,6 +528,7 @@ export function HUD() {
     <div className="hud">
       {lowHp && <div className="low-hp" />}
       <StatusPanel />
+      <FrostVignette />
       <Minimap />
       <QuestTracker />
       {game.boats.onBoard && (

@@ -497,7 +497,7 @@ export class ResourceSystem {
         } else if (biome === BIOME.glacier) {
           if (r1 < 0.045) type = 'rock';
           else if (r1 < 0.08) type = 'silver';
-          else if (r1 < 0.1) type = 'frostcrystal';
+          else if (r1 < 0.115) type = 'frostcrystal';
           else if (r1 < 0.11 && slope < 0.6) type = 'snowpine';
         } else if (biome === BIOME.frostshore) {
           if (r1 < 0.015) type = 'rock';

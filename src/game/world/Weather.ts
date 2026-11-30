@@ -21,6 +21,15 @@ export const WEATHER_INFO_EMBER: Record<WeatherKind, { name: string; icon: strin
   fog: { name: '화산 연기', icon: '🌫', desc: '시야가 좁아짐 · 괴물이 늦게 알아챔' },
 };
 
+/** On the frost isle: snow, blizzards and freezing fog. */
+export const WEATHER_INFO_FROST: Record<WeatherKind, { name: string; icon: string; desc: string }> = {
+  clear: { name: '맑음', icon: '☀', desc: '맑아도 춥다 · 불 곁이나 실내에서 몸을 녹이자' },
+  cloudy: { name: '흐림', icon: '☁', desc: '' },
+  rain: { name: '눈', icon: '🌨', desc: '체온이 더 빨리 떨어짐' },
+  storm: { name: '눈보라', icon: '❄', desc: '체온이 매우 빨리 떨어짐 · 시야가 거의 없음 · 피신하자' },
+  fog: { name: '얼음 안개', icon: '🌫', desc: '시야가 좁아짐 · 괴물이 늦게 알아챔' },
+};
+
 /** Markov transitions between weather kinds. */
 const NEXT: Record<WeatherKind, [WeatherKind, number][]> = {
   clear: [['clear', 0.5], ['cloudy', 0.3], ['rain', 0.1], ['fog', 0.1]],
@@ -98,9 +107,15 @@ export class WeatherSystem {
   }
 
   /** Which island's version of the weather the player sees. */
-  get local(): 'home' | 'ember' {
+  get local(): 'home' | 'ember' | 'frost' {
     const p = this.game.player?.body.pos;
-    return p && this.game.terrain.islandId(p.x, p.z) === 'ember' ? 'ember' : 'home';
+    const id = p ? this.game.terrain.islandId(p.x, p.z) : null;
+    return id === 'ember' || id === 'frost' ? id : 'home';
+  }
+
+  /** How much harder the cold bites (frost isle). */
+  get coldMult(): number {
+    return this.kind === 'storm' ? 2.6 : this.kind === 'rain' ? 1.4 : 1;
   }
 
   /** Rain that actually soaks you (ash on the ember isle does not). */
@@ -109,7 +124,8 @@ export class WeatherSystem {
   }
 
   info() {
-    return (this.local === 'ember' ? WEATHER_INFO_EMBER : WEATHER_INFO)[this.kind];
+    const l = this.local;
+    return (l === 'ember' ? WEATHER_INFO_EMBER : l === 'frost' ? WEATHER_INFO_FROST : WEATHER_INFO)[this.kind];
   }
 
   /** Crop growth multiplier (rain waters the fields). */
@@ -150,7 +166,8 @@ export class WeatherSystem {
   }
 
   private announce(kind: WeatherKind) {
-    const info = (this.local === 'ember' ? WEATHER_INFO_EMBER : WEATHER_INFO)[kind];
+    const l = this.local;
+    const info = (l === 'ember' ? WEATHER_INFO_EMBER : l === 'frost' ? WEATHER_INFO_FROST : WEATHER_INFO)[kind];
     if (kind === 'clear' || kind === 'cloudy') this.game.events.emit('notify', { text: `날씨: ${info.icon} ${info.name}`, kind: 'info' });
     else this.game.events.emit('notify', { text: `날씨: ${info.icon} ${info.name} — ${info.desc}`, kind: 'info' });
   }
@@ -198,27 +215,29 @@ export class WeatherSystem {
     this.flash = Math.max(0, this.flash - dt * 3);
     const env = game.env;
     const ember = this.local === 'ember';
+    const frost = this.local === 'frost';
     env.overcast = indoorsWorld ? 0 : this.overcast;
     env.ashTint = ember ? 1 : 0;
-    env.weatherFog = indoorsWorld ? 0 : Math.max(this.fog, this.rain * 0.35);
+    env.frostTint = frost ? 1 : 0;
+    env.weatherFog = indoorsWorld ? 0 : Math.max(this.fog, this.rain * 0.35) + (frost && this.kind === 'storm' ? 0.35 : 0);
     env.flash = this.flash;
 
     // rain streaks follow the camera
     const cam = game.camera.position;
     const show = this.rain > 0.05 && !indoorsWorld;
     this.rainLines.visible = show;
-    const wantLen = ember ? 0.14 : 0.7;
+    const wantLen = ember || frost ? 0.14 : 0.7;
     if (wantLen !== this.dropLen) {
       this.dropLen = wantLen;
       for (let i = 0; i < RAIN_COUNT; i++) this.seedDrop(i, Math.random() * RAIN_BOX.h);
     }
     if (show) {
       // ash drifts down slowly and grey; rain falls fast and blue-white
-      this.rainMat.color.setHex(ember ? 0x8a807a : 0xaab8cc);
-      this.rainMat.opacity = ember ? 0.3 + this.rain * 0.3 : 0.18 + this.rain * 0.32;
+      this.rainMat.color.setHex(ember ? 0x8a807a : frost ? 0xffffff : 0xaab8cc);
+      this.rainMat.opacity = ember || frost ? 0.32 + this.rain * 0.35 : 0.18 + this.rain * 0.32;
       this.rainLines.position.set(cam.x, cam.y - RAIN_BOX.h * 0.45, cam.z);
-      const fall = (ember ? 2.5 + this.rain * 2 : 18 + this.rain * 8) * dt;
-      const wind = (this.kind === 'storm' ? 4 : 1.2) * dt * (ember ? 0.5 : 1);
+      const fall = (ember ? 2.5 + this.rain * 2 : frost ? 3 + this.rain * 3 : 18 + this.rain * 8) * dt;
+      const wind = (this.kind === 'storm' ? (frost ? 11 : 4) : 1.2) * dt * (ember ? 0.5 : 1);
       const n = Math.floor(RAIN_COUNT * Math.min(1, this.rain * 1.2));
       const p = this.rainPos;
       for (let i = 0; i < RAIN_COUNT; i++) {
@@ -235,10 +254,10 @@ export class WeatherSystem {
       }
       (this.rainLines.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     }
-    game.audio.setRain(indoorsWorld || ember ? 0 : this.rain);
+    game.audio.setRain(indoorsWorld || ember || frost ? 0 : this.rain);
 
     // lightning
-    if (this.kind === 'storm' && !indoorsWorld) {
+    if (this.kind === 'storm' && !indoorsWorld && !frost) {
       this.strikeTimer -= dt;
       if (this.strikeTimer <= 0) {
         this.strikeTimer = ember ? 3 + Math.random() * 4 : 6 + Math.random() * 9;

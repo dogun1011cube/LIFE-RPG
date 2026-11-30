@@ -33,6 +33,8 @@ export interface PlayerState {
   hotbar: (string | null)[];
   spawn: { x: number; y: number; z: number } | null;
   buffs: Buff[];
+  /** body warmth on the frost isle (0 = frostbite) */
+  warmth?: number;
 }
 
 export interface PieceState {

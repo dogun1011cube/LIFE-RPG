@@ -28,7 +28,9 @@ export interface DungeonChest {
 
 export type DungeonPuzzle =
   | { kind: 'levers'; order: LeverSymbol[]; levers: { symbol: LeverSymbol; at: V2; rot: number }[] }
-  | { kind: 'valves'; valves: { id: string; at: V2; rot: number }[] };
+  | { kind: 'valves'; valves: { id: string; at: V2; rot: number }[] }
+  /** light every brazier before the first ones burn out (window: seconds each stays lit) */
+  | { kind: 'braziers'; window: number; braziers: { id: string; at: V2 }[] };
 
 export interface DungeonTheme {
   floor: string;
@@ -70,9 +72,11 @@ export interface DungeonDef {
   lore: { id: string; at: V2; rot: number; label: string; title: string; text: string };
   spawns: [string, number, number][];
   boss: { enemy: string; at: V2; chamber: [number, number, number, number]; minion?: string; deadTitle: string; deadSubtitle: string; color: number };
-  /** lava floor strips (local metres x0, x1, z0, z1); `cooled` ones stop burning when the puzzle is solved */
-  lava?: { rect: [number, number, number, number]; cooled?: boolean }[];
-  decor?: { kind: 'sarcophagus' | 'stalagmite' | 'crystal'; at: V2; size?: number }[];
+  /** lava (or freezing water) floor strips (local metres x0, x1, z0, z1); `cooled` ones stop burning when the puzzle is solved */
+  lava?: { rect: [number, number, number, number]; cooled?: boolean; kind?: 'lava' | 'ice' }[];
+  decor?: { kind: 'sarcophagus' | 'stalagmite' | 'crystal' | 'icicle'; at: V2; size?: number }[];
+  /** freezing inside: warmth drains like on the frost isle */
+  cold?: boolean;
 }
 
 export const DUNGEONS: Record<string, DungeonDef> = {
@@ -262,6 +266,106 @@ export const DUNGEONS: Record<string, DungeonDef> = {
       { kind: 'crystal', at: [-12, 64], size: 1.2 },
       { kind: 'crystal', at: [12, 64], size: 1.0 },
       { kind: 'stalagmite', at: [-4, 2], size: 0.9 },
+    ],
+  },
+
+  frozen_keep: {
+    id: 'frozen_keep',
+    name: '얼어붙은 성채',
+    enterSubtitle: '숨결이 하얗게 얼어붙는다 · 오래 머물면 몸이 식는다',
+    location: 'frost_keep',
+    exitOffset: [0, 6],
+    origin: [1800, 30, 0],
+    wallH: 7,
+    cold: true,
+    rooms: [
+      { x0: -3, x1: 2, z0: 0, z1: 5 }, // gatehouse
+      { x0: -1, x1: 0, z0: 6, z1: 9 }, // corridor
+      { x0: -7, x1: 6, z0: 10, z1: 21, h: 9 }, // hall of braziers
+      { x0: -1, x1: 0, z0: 22, z1: 25 }, // corridor behind the ice gate
+      { x0: 1, x1: 3, z0: 23, z1: 25 }, // frozen storeroom behind cracked ice
+      { x0: -7, x1: 6, z0: 26, z1: 37, h: 10 }, // throne room
+    ],
+    walledEdges: [
+      [0, 23, 1, 23],
+      [0, 25, 1, 25],
+    ],
+    theme: { floor: '#6a7884', wall: '#8a9aa8', ceil: '#4a5866', ceilTint: 0x9ab0c4, torch: 0xbfe2ff, portal: 0x9ae8ff, crack: '#a8c8dc' },
+    entry: [0, 6.5],
+    bounds: [-40, 40, -5, 80],
+    mapCenter: [0, 38],
+    gate: { at: [0, 44], width: 4, height: 4.6, counter: 'keep:gate', openTitle: '얼음 문이 녹았다', openSubtitle: '네 화로의 불꽃이 겨울을 밀어냈다' },
+    puzzle: {
+      kind: 'braziers',
+      window: 30,
+      braziers: [
+        { id: 'kbrazier_sw', at: [-12, 22] },
+        { id: 'kbrazier_se', at: [12, 22] },
+        { id: 'kbrazier_nw', at: [-12, 42] },
+        { id: 'kbrazier_ne', at: [12, 42] },
+      ],
+    },
+    puzzleHints: { progress: '화로에 불이 붙었다. 서두르자 — 불은 오래가지 않는다', wrong: '화로의 불이 꺼졌다…' },
+    crack: { at: [2, 49], hp: 4 },
+    torches: [
+      [-5.7, 6, 1, 0],
+      [5.7, 6, -1, 0],
+      [-13.7, 32, 1, 0],
+      [13.7, 32, -1, 0],
+      [-13.7, 58, 1, 0],
+      [13.7, 58, -1, 0],
+      [-13.7, 70, 1, 0],
+      [13.7, 70, -1, 0],
+    ],
+    pillars: [
+      [-8, 58, 10],
+      [8, 58, 10],
+      [-8, 70, 10],
+      [8, 70, 10],
+      [-6, 26, 9],
+      [6, 38, 9],
+    ],
+    braziers: [
+      [-4, 66],
+      [4, 66],
+    ],
+    portals: [
+      { id: 'kportal_entry', at: [-5.2, 3], rot: Math.PI / 2, label: '성채에서 나가기' },
+      { id: 'kportal_exit', at: [-12, 74], rot: 0, label: '성채에서 나가기' },
+    ],
+    chests: [
+      { id: 'kchest_hidden', at: [6, 49], rot: -Math.PI / 2, label: '열기: 얼어붙은 궤짝', items: [{ item: 'silver_ingot', qty: 6 }, { item: 'hot_soup', qty: 3 }, { item: 'skill_tome', qty: 1 }] },
+      { id: 'kchest_boss', at: [0, 74], rot: Math.PI, label: '열기: 겨울 왕좌의 보물함', items: [{ item: 'frost_crystal', qty: 4 }, { item: 'silver_ingot', qty: 6 }, { item: 'mana_potion', qty: 3 }, { item: 'health_potion', qty: 2 }], sealed: true },
+    ],
+    lore: {
+      id: 'keep_diary',
+      at: [-4, 10],
+      rot: 0.7,
+      label: '읽기: 성채 기사의 일기',
+      title: '성채 기사의 일기',
+      text: '"마녀가 문을 얼려 버렸다. 네 귀퉁이의 화로에 한꺼번에 불이 타올라야 얼음이 녹는다.\n\n하지만 이 추위에 불은 오래가지 않는다. 하나를 켜면 서둘러 다음으로 달려야 한다.\n\n홀 한가운데의 얼음물을 밟지 마라. 뼛속까지 얼어붙는다. 창고 쪽 얼음벽은 금이 가 있다."',
+    },
+    spawns: [
+      ['frozen_skeleton', 0, 18],
+      ['frost_slime', -8, 26],
+      ['frost_slime', 8, 38],
+      ['frozen_skeleton', -6, 40],
+      ['skeleton_archer', 6, 30],
+      ['frozen_skeleton', 0, 47],
+    ],
+    boss: { enemy: 'frost_witch', at: [0, 64], chamber: [-15, 15, 51, 80], minion: 'frozen_skeleton', deadTitle: '서리 마녀를 쓰러뜨렸다!', deadSubtitle: '겨울 왕좌의 보물함이 풀렸다 · 성채에 온기가 돈다', color: 0x9ae8ff },
+    lava: [
+      { rect: [-6, 6, 29, 35], kind: 'ice' },
+      { rect: [-14, -10, 52, 56], kind: 'ice' },
+      { rect: [10, 14, 52, 56], kind: 'ice' },
+    ],
+    decor: [
+      { kind: 'icicle', at: [-8, 14], size: 1.2 },
+      { kind: 'icicle', at: [8, 18], size: 1.0 },
+      { kind: 'icicle', at: [0, 38], size: 1.3 },
+      { kind: 'icicle', at: [-10, 64], size: 1.4 },
+      { kind: 'icicle', at: [10, 62], size: 1.1 },
+      { kind: 'icicle', at: [3, 2], size: 0.9 },
     ],
   },
 };
