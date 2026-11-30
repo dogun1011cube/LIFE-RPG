@@ -46,6 +46,7 @@ import { BRAZIERS, BRAZIER_COST, LAVA_POOLS } from './data/ember';
 import { WeatherSystem } from './world/Weather';
 import { BoatSystem } from './entities/Boat';
 import { TradeShipSystem, freshFaction } from './systems/TradeShip';
+import { SeaSerpentSystem } from './systems/SeaSerpent';
 import { DefenseSystem } from './systems/Defense';
 import { NavGrid } from './systems/NavGrid';
 import { setWindowGlow } from './systems/BuildMeshes';
@@ -193,6 +194,7 @@ export class Game {
   weather!: WeatherSystem;
   boats!: BoatSystem;
   ship!: TradeShipSystem;
+  serpents!: SeaSerpentSystem;
   private seaWarned = 0;
   private lavaWarned = 0;
   /** ice fishing in progress */
@@ -319,6 +321,7 @@ export class Game {
     this.weather = new WeatherSystem(this);
     this.boats = new BoatSystem(this);
     this.ship = new TradeShipSystem(this);
+    this.serpents = new SeaSerpentSystem(this);
     this.scene.add(this.villagers.group);
     await this.step('지도를 그리는 중...', 0.9);
     this.mapImage = renderMapImage(this.terrain, 1024);
@@ -477,6 +480,8 @@ export class Game {
     this.weather.load(st.world.weather);
     this.boats.load();
     this.ship.reset();
+    this.serpents.clear();
+    this.fishing = null;
     this.villagers.sync();
     this.discovery.reset();
     this.discovery.loadExplored(st.explored);
@@ -653,6 +658,7 @@ export class Game {
       }
       if (canControl) this.handleGameplayInput(clickConsumed);
       this.boats.update(simDt, canControl && this.ui.panel === null);
+      this.serpents.update(simDt);
       this.player.update(simDt, canControl);
       this.updateInteraction();
       this.enemies.update(simDt);

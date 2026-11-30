@@ -345,6 +345,49 @@ export const QUESTS: QuestDef[] = [
     objectives: [{ type: 'kill', enemy: 'obsidian_sentinel', count: 1 }],
     rewards: { xp: 900, items: [{ item: 'ember_fruit', qty: 4 }] },
   },
+  // ── 서리 섬 ─────────────────────────────────────────────
+  {
+    id: 'f_landing', title: '서리 섬', chain: 'main', requires: ['w_sea'],
+    summary: '서쪽 바다 너머의 얼어붙은 섬에 상륙하자.',
+    description: '고향 섬 서쪽, 수평선 너머에 하얀 섬이 보인다. 배를 타고 서쪽으로 400m쯤 가면 자갈 해안이 나온다. 섬은 몹시 추우니 불을 피울 재료를 챙기자.',
+    objectives: [{ type: 'discover', location: 'frost_landing' }],
+    rewards: { xp: 400, items: [{ item: 'cooked_meat', qty: 3 }] },
+  },
+  {
+    id: 'f_warm', title: '추위를 견디는 법', chain: 'main', requires: ['f_landing'],
+    summary: '털 외투를 지어 입자.',
+    description: '서리 섬에서는 불 곁을 떠나면 체온이 떨어진다. 밤과 눈보라는 더 혹독하다. 늑대 가죽 4장과 가죽 3장으로 털 외투를 만들면 추위를 70% 막을 수 있다. 따뜻한 수프와 불씨 열매도 한동안 몸을 데워 준다.',
+    objectives: [{ type: 'craft', item: 'fur_coat', count: 1 }],
+    rewards: { xp: 400, items: [{ item: 'hot_soup', qty: 2 }] },
+  },
+  {
+    id: 'f_silver', title: '은빛 광맥', chain: 'main', requires: ['f_warm'],
+    summary: '빙하 산맥의 은을 캐서 제련하자.',
+    description: '빙하 산맥의 은광맥은 철 곡괭이로만 캘 수 있다. 화로에서 은광석 2개와 숯 1개로 은 주괴를 만든다. 은과 서리 수정으로 서리검을 벼릴 수 있다.',
+    objectives: [{ type: 'craft', item: 'silver_ingot', count: 3 }],
+    rewards: { xp: 500 },
+  },
+  {
+    id: 'f_witch', title: '겨울의 왕좌', chain: 'main', requires: ['f_silver'],
+    summary: '얼어붙은 성채의 서리 마녀를 쓰러뜨리자.',
+    description: '북서쪽 빙하 위의 성채. 네 귀퉁이 화로에 30초 안에 모두 불을 붙여야 얼음 문이 녹는다. 성채 안은 계속 추우니 몸을 녹일 수단을 챙기자. 서리 마녀의 심장으로 빙하의 목걸이를 만들 수 있다.',
+    objectives: [{ type: 'kill', enemy: 'frost_witch', count: 1 }],
+    rewards: { xp: 1400 },
+  },
+  {
+    id: 'f_fish', title: '얼음 낚시', chain: 'side', requires: ['f_landing'],
+    summary: '얼어붙은 호수에서 물고기를 낚자.',
+    description: '사냥꾼의 오두막에서 낚싯대를 구해 얼어붙은 호수의 얼음 구멍에서 낚시를 하자. 낚는 동안 움직이면 놓친다. 구운 송어는 든든한 한 끼다.',
+    objectives: [{ type: 'counter', key: 'fish:caught', count: 3, label: '낚은 물고기' }],
+    rewards: { xp: 250, items: [{ item: 'cooked_trout', qty: 2 }] },
+  },
+  {
+    id: 'f_serpent', title: '깊은 바다의 그림자', chain: 'side', requires: ['w_sea'],
+    summary: '밤바다에서 바다뱀의 공격을 세 번 피하자.',
+    description: '밤에 육지에서 먼 깊은 바다를 항해하면 바다뱀이 배가 갈 길에서 솟구친다. 검은 물결이 이는 곳을 보고 방향을 틀자.',
+    objectives: [{ type: 'counter', key: 'serpent:dodged', count: 3, label: '피한 바다뱀 공격' }],
+    rewards: { xp: 400, items: [{ item: 'sail_upgrade', qty: 1 }] },
+  },
 ];
 
 export const QUEST_BY_ID: Record<string, QuestDef> = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
