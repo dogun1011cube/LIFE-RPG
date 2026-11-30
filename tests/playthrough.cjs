@@ -97,7 +97,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // measure the first dodged attack only: a second attack during the dodge cooldown is a different situation
     let after = -1;
     for (let i = 0; i < 80; i++) {
-      if (dodged === 0 && w.state === 'windup' && w.stateTime > w.attack.windup * 0.75) { __key('KeyQ', true); __step(1/30); __key('KeyQ', false); dodged++; after = 20; }
+      // roll sideways out of the attack's path (a lunge keeps going after the roll's i-frames end)
+      if (dodged === 0 && w.state === 'windup' && w.stateTime > w.attack.windup * 0.75) { __key('KeyA', true); __key('KeyQ', true); __step(1/30); __key('KeyQ', false); dodged++; after = 20; }
+      if (after === 8) __key('KeyA', false);
       __step(1 / 30);
       if (after > 0 && --after === 0) break;
     }
