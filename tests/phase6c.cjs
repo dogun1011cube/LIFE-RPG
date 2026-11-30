@@ -93,6 +93,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const g = window.__eternum; const p = g.state.player;
     g.landmarkInteract(__lm('lore_frost_landing')); g.closePanel();
     const coatRecipe = g.state.knownRecipes.includes('r_fur_coat');
+    // measure the cold alone: no night monsters (a frost wolf's bite also chills you)
+    g.enemies.clear(); g.enemies.spawnTimer = 1e9;
     g.debug.setTime(0.95); // night
     g.debug.teleport(-640, 690); __step(0.5); p.warmth = 100;
     __step(15); const bare = Math.round(100 - p.warmth);
@@ -113,6 +115,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     g.debug.teleport(-640, 690); __step(0.5); p.warmth = 0; g.debug.heal(); const h0 = p.hp; __step(3);
     const frostbite = { hpLost: Math.round(h0 - p.hp), slowed: p.buffs.some((b) => b.id === 'slow') };
     g.debug.heal(); p.warmth = 100; __equip('fur_coat');
+    g.enemies.spawnTimer = 2;
     return { coatRecipe, bare, crafted, coat, resist, soup, fire, frostbite, active: g.coldActive, quest: g.state.quests.completed.includes('f_warm') };
   });
   res.snow = await G(() => {
