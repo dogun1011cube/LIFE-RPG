@@ -4,6 +4,7 @@ import { BOAT_CANNON, PIRATE_SHIP } from '../data/pirates';
 import { buildPirateShip, type PirateShipModel } from '../entities/ShipModels';
 import { buildEnemyRig, type EnemyAnim, type EnemyRig } from '../entities/EnemyModels';
 import { Inv } from './Inventory';
+import { disposeObject } from '../core/dispose';
 import { ringTexture } from '../world/textures';
 import type { OutpostIsland } from '../data/outposts';
 import type { Game } from '../Game';
@@ -69,16 +70,7 @@ export interface CannonAim {
   locked: boolean;
 }
 
-/** Free a model's geometries and materials (textures are shared and cached, so they stay). */
-export function disposeObject(o: THREE.Object3D) {
-  o.traverse((c) => {
-    const m = c as THREE.Mesh;
-    if (!m.isMesh) return;
-    m.geometry?.dispose();
-    const mats = Array.isArray(m.material) ? m.material : [m.material];
-    for (const x of mats) x?.dispose();
-  });
-}
+export { disposeObject };
 
 /**
  * Pirate ships in the waters around the coral isle. They hunt your boat, turn broadside and fire volleys

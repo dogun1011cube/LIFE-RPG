@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { disposeObject } from '../core/dispose';
 import { glowTexture } from '../world/textures';
 import type { Terrain } from '../world/Terrain';
 import type { CollisionWorld } from '../world/Colliders';
@@ -48,7 +49,10 @@ export class ProjectileSystem {
   }
 
   clear() {
-    for (const p of this.list) this.group.remove(p.mesh);
+    for (const p of this.list) {
+      this.group.remove(p.mesh);
+      disposeObject(p.mesh, true);
+    }
     this.list.length = 0;
   }
 
@@ -97,6 +101,7 @@ export class ProjectileSystem {
       if (dead) {
         onImpact(p.pos.clone(), p.color);
         this.group.remove(p.mesh);
+        disposeObject(p.mesh, true);
         this.list.splice(i, 1);
       } else {
         p.mesh.children[1].scale.setScalar(1.2 + Math.sin(p.life * 20) * 0.15);

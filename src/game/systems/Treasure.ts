@@ -3,7 +3,7 @@ import { DIG, TREASURES, TREASURE_BY_ID, type TreasureDef } from '../data/treasu
 import { ITEMS } from '../data/items';
 import { createChest } from '../world/props';
 import { glowTexture } from '../world/textures';
-import { disposeObject } from './PirateShips';
+import { disposeObject } from '../core/dispose';
 import type { Game } from '../Game';
 
 /**

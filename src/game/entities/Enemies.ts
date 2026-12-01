@@ -7,6 +7,7 @@ import { COVE } from '../data/pirates';
 import { BIOME, VOLCANO } from '../world/Terrain';
 import { ringTexture } from '../world/textures';
 import { buildEnemyRig, type EnemyRig } from './EnemyModels';
+import { disposeObject } from '../core/dispose';
 import { moveBody, groundAt, type Body } from './physics';
 import type { Game } from '../Game';
 import type { RaidTarget } from '../systems/Defense';
@@ -153,6 +154,7 @@ export class EnemyManager {
   private removeEnemy(e: Enemy, splice = true) {
     e.removed = true;
     this.group.remove(e.rig.root);
+    disposeObject(e.rig.root); // every rig builds its own meshes
     if (e.telegraph) {
       this.game.scene.remove(e.telegraph);
       e.telegraph = null;

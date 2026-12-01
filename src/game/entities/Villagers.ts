@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { disposeObject } from '../core/dispose';
 import { mulberry32 } from '../core/Random';
 import { angleDiff, dampAngle } from '../core/math';
 import { JOBS, type JobId } from '../data/village';
@@ -172,13 +173,17 @@ export class VillagerManager {
     for (const [id, a] of this.agents) {
       if (!ids.has(id)) {
         this.group.remove(a.model.root);
+        disposeObject(a.model.root);
         this.agents.delete(id);
       }
     }
     for (const v of vs) {
       const a = this.agents.get(v.id);
       if (!a || a.v !== v) {
-        if (a) this.group.remove(a.model.root);
+        if (a) {
+          this.group.remove(a.model.root);
+          disposeObject(a.model.root);
+        }
         const agent = new VillagerAgent(v);
         this.agents.set(v.id, agent);
         this.group.add(agent.model.root);
@@ -187,7 +192,10 @@ export class VillagerManager {
   }
 
   clear() {
-    for (const a of this.agents.values()) this.group.remove(a.model.root);
+    for (const a of this.agents.values()) {
+      this.group.remove(a.model.root);
+      disposeObject(a.model.root);
+    }
     this.agents.clear();
     this.openedDoors.clear();
   }

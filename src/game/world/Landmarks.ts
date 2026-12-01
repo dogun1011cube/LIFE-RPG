@@ -555,6 +555,7 @@ export class Landmarks {
       case 'crater': {
         const floor = VOLCANO.floor;
         // lava pools on the crater floor
+        const crustMat = new THREE.MeshStandardMaterial({ color: 0x2a2220, roughness: 0.9, emissive: 0x5a1a06, emissiveIntensity: 0.35 });
         for (const p of LAVA_POOLS) {
           const mat = new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff4a0a, emissiveIntensity: 1.6, roughness: 0.6 });
           this.lavaMats.push(mat);
@@ -562,7 +563,8 @@ export class Landmarks {
           pool.rotation.x = -Math.PI / 2;
           pool.position.set(p.x, this.y(p.x, p.z) + 0.06, p.z);
           this.group.add(pool);
-          const crust = new THREE.Mesh(new THREE.RingGeometry(p.r, p.r + 0.5, 18), this.darkStone);
+          // a dark basalt crust, faintly hot at the edge (a grey ring looked painted on)
+          const crust = new THREE.Mesh(new THREE.RingGeometry(p.r, p.r + 0.6, 18), crustMat);
           crust.rotation.x = -Math.PI / 2;
           crust.position.set(p.x, this.y(p.x, p.z) + 0.05, p.z);
           this.group.add(crust);

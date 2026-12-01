@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { disposeObject } from '../core/dispose';
 import { ITEMS, RARITY_COLOR } from '../data/items';
 import { glowTexture } from '../world/textures';
 import type { Terrain } from '../world/Terrain';
@@ -66,6 +67,7 @@ export class PickupSystem {
 
   remove(p: Pickup) {
     this.group.remove(p.mesh);
+    disposeObject(p.mesh, true); // geometry is shared per category
     const i = this.list.indexOf(p);
     if (i >= 0) this.list.splice(i, 1);
   }

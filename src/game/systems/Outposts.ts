@@ -5,6 +5,7 @@ import { itemName } from '../data/items';
 import { CharacterModel } from '../entities/CharacterModel';
 import { boxGeo, clothTexture, woodTexture } from '../world/textures';
 import { Inv } from './Inventory';
+import { disposeObject } from '../core/dispose';
 import type { OutpostState } from '../state/types';
 import type { PlacedPiece } from './Building';
 import type { Game } from '../Game';
@@ -391,7 +392,10 @@ export class OutpostSystem {
       game.scene.add(v.boat);
       this.visuals.set(island, v);
     }
-    for (const w of v.workers) game.scene.remove(w.model.root);
+    for (const w of v.workers) {
+      game.scene.remove(w.model.root);
+      disposeObject(w.model.root);
+    }
     v.workers = [];
     const hall = this.hall(island);
     if (!hall) return;
@@ -415,8 +419,12 @@ export class OutpostSystem {
   /** After loading a save. */
   refresh() {
     for (const v of this.visuals.values()) {
-      for (const w of v.workers) this.game.scene.remove(w.model.root);
+      for (const w of v.workers) {
+        this.game.scene.remove(w.model.root);
+        disposeObject(w.model.root);
+      }
       this.game.scene.remove(v.boat);
+      disposeObject(v.boat);
     }
     this.visuals.clear();
     this.routes.clear();
