@@ -80,6 +80,7 @@ export class GrassSystem {
 
   clear() {
     for (const m of this.chunks.values()) {
+      if (!m) continue; // chunks without any grass are remembered as null
       this.group.remove(m);
       m.dispose();
     }
