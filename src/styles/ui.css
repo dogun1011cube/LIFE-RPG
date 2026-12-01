@@ -162,7 +162,8 @@ kbd {
 .qt-obj { font-size: 12px; color: #e6dcc4; text-shadow: 0 1px 3px #000; }
 .qt-obj.done { color: var(--good); text-decoration: line-through; opacity: 0.8; }
 
-.hud-notes { position: absolute; left: 18px; top: 42%; display: flex; flex-direction: column; gap: 5px; width: 330px; }
+/* notifications stack upwards from above the bottom bar; when the screen is short the oldest are cut off */
+.hud-notes { position: absolute; left: 18px; bottom: 176px; max-height: calc(100vh - 176px - 150px); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; width: 330px; }
 .note { display: flex; align-items: center; gap: 8px; background: linear-gradient(90deg, rgba(0, 0, 0, 0.72), transparent); padding: 5px 12px; border-left: 2px solid var(--gold-dim); font-size: 13px; text-shadow: 0 1px 2px #000; animation: slideIn 0.25s ease-out; }
 .note b { color: var(--gold-bright); }
 .note.warn { border-left-color: var(--bad); color: #ffb3a8; }
@@ -170,7 +171,7 @@ kbd {
 .note.unlock { border-left-color: var(--blue); color: #bfe2ff; }
 .note.info { border-left-color: #8aa; }
 
-.banner { position: absolute; top: 19%; left: 50%; transform: translateX(-50%); text-align: center; animation: bannerIn 3.8s ease-out forwards; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.banner { position: absolute; top: max(19%, 148px); left: 50%; transform: translateX(-50%); text-align: center; animation: bannerIn 3.8s ease-out forwards; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .banner-title { font-family: var(--title); font-weight: 900; font-size: 40px; letter-spacing: 6px; color: var(--gold-bright); text-shadow: 0 0 24px rgba(217, 181, 110, 0.6), 0 3px 0 #2a1e0a, 0 0 40px rgba(0, 0, 0, 0.8); }
 .banner.boss .banner-title { color: #ff8a6a; text-shadow: 0 0 24px rgba(255, 90, 60, 0.7), 0 3px 0 #2a0a0a; }
 .banner.level .banner-title { font-size: 48px; }
@@ -179,7 +180,8 @@ kbd {
 .banner-line { width: 360px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
 .region-toast { position: absolute; top: 16%; left: 50%; transform: translateX(-50%); font-family: var(--title); letter-spacing: 4px; font-size: 20px; color: #f1e6c8; text-shadow: 0 2px 8px #000; animation: fadeInOut 2.5s forwards; }
 
-.boss-bar { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); width: min(620px, 60vw); text-align: center; }
+/* as wide as the space between the status panel and the minimap allows */
+.boss-bar { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); width: clamp(300px, calc(100vw - 720px), 620px); text-align: center; }
 .boss-name { font-family: var(--title); font-weight: 700; letter-spacing: 3px; font-size: 17px; color: #ffd9c8; text-shadow: 0 2px 6px #000; margin-bottom: 4px; }
 .boss-name small { color: var(--muted); font-size: 12px; }
 .enraged { color: #ff5a3a; animation: pulse 1s infinite; }
@@ -373,7 +375,10 @@ kbd {
 }
 @media (max-height: 760px) {
   .hud-quests { top: 250px; }
-  .hud-notes { top: 36%; }
+}
+/* narrow screens: the key guide would sit on the skill slots (the controls are also in the pause menu) */
+@media (max-width: 1279px) {
+  .key-hints { display: none; }
 }
 
 /* ── Phase 2: mana, skills, blocking ───────── */
