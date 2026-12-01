@@ -808,6 +808,17 @@ export class Landmarks {
     }
   }
 
+  /** Every chest closed again (a new game or another save is being loaded). */
+  resetChests() {
+    for (const it of this.interactables) {
+      if (it.kind !== 'chest' || !it.object) continue;
+      it.object.traverse((o) => {
+        if ((o as THREE.Sprite).isSprite) o.visible = true;
+      });
+      it.object.scale.y = 1;
+    }
+  }
+
   markChestOpened(id: string) {
     const it = this.interactables.find((i) => i.id === id);
     if (it?.object) {

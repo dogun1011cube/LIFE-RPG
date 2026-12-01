@@ -508,6 +508,7 @@ export class Game {
     this.villagers.sync();
     this.discovery.reset();
     this.discovery.loadExplored(st.explored);
+    this.landmarks.resetChests();
     for (const id of st.openedChests) this.landmarks.markChestOpened(id);
     for (const b of BRAZIERS) this.landmarks.setBrazierLit(b.id, (st.counters[`brazier:${b.id}`] ?? 0) > 0 && !(st.counters['boss:titan'] > 0));
     this.landmarks.setLampLit((st.counters['lighthouse:lit'] ?? 0) > 0);
@@ -2217,6 +2218,7 @@ export class Game {
     this.activeDungeon = id;
     const D = this.dungeon;
     D.reset();
+    for (const c of D.def.chests) D.setChestOpen(c.id, this.state.openedChests.includes(c.id));
     this.inDungeon = true;
     this.setDungeonVisuals(true);
     const e = D.entryPos;
@@ -2332,6 +2334,7 @@ export class Game {
         return;
       }
       st.openedChests.push(it.id);
+      D.setChestOpen(it.id, true);
       for (const x of chest.items) this.giveItem(x.item, x.qty, 'loot');
       this.audio.play('discover');
       this.particles.rise(it.pos, 0xffd27a, 24, 0.8);

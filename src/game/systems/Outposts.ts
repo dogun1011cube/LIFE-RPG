@@ -49,10 +49,22 @@ export class OutpostSystem {
     return st.outposts;
   }
 
-  /** The outpost hall on an island, if built. */
+  private hallCache = new Map<OutpostIsland, PlacedPiece | null>();
+  private hallVersion = -1;
+
+  /** The outpost hall on an island, if built (looked up again only when buildings change). */
   hall(island: OutpostIsland): PlacedPiece | null {
-    for (const p of this.game.building.pieces.values()) if (p.def.id === 'outpost_hall' && this.game.terrain.islandId(p.state.x, p.state.z) === island) return p;
-    return null;
+    const B = this.game.building;
+    if (B.version !== this.hallVersion) {
+      this.hallVersion = B.version;
+      this.hallCache.clear();
+      for (const p of B.pieces.values()) {
+        if (p.def.id !== 'outpost_hall') continue;
+        const isl = this.game.terrain.islandId(p.state.x, p.state.z);
+        if (isl && isl !== 'home') this.hallCache.set(isl, p);
+      }
+    }
+    return this.hallCache.get(island) ?? null;
   }
 
   islandOf(piece: PlacedPiece): OutpostIsland | null {

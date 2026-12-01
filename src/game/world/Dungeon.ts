@@ -411,10 +411,28 @@ export class Dungeon {
     this.colliders.add(c);
   }
 
+  /** chest models, to show them opened (lid up, no glow) */
+  private chestObjects = new Map<string, THREE.Group>();
+
+  /** Show a chest as opened or closed. */
+  setChestOpen(id: string, open: boolean) {
+    const c = this.chestObjects.get(id);
+    if (!c) return;
+    c.children[3].rotation.x = open ? -1.1 : 0;
+    c.traverse((o) => {
+      if ((o as THREE.Sprite).isSprite) o.visible = !open;
+    });
+  }
+
   private chest(id: string, lx: number, lz: number, rotY: number, label: string) {
     const c = createChest(0x5a3a2a);
     c.position.copy(this.w(lx, lz));
     c.rotation.y = rotY;
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd27a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.set(2, 2, 1);
+    glow.position.y = 0.6;
+    c.add(glow);
+    this.chestObjects.set(id, c);
     this.group.add(c);
     this.interactables.push({ id, kind: 'chest', pos: this.w(lx, lz, 0.5), radius: 2.2, label });
     this.addBoxCollider(lx - 0.5, 0, lz - 0.4, lx + 0.5, 0.8, lz + 0.4);
