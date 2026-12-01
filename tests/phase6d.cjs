@@ -122,7 +122,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     let coralGot = 0, pearls = 0, tries = 0;
     const p0 = __inv('pearl'), k0 = __inv('coral');
     while (tries < 8 && (__inv('pearl') - p0) < 2) {
-      const n = near('coral'); if (!n) break; g.debug.teleport(n.x - 1.3, n.z); __step(0.2);
+      const n = near('coral'); if (!n) break; g.debug.teleport(n.x, n.z); __step(0.2); // coral grows in wading depth; stand right on it
       for (let i = 0; i < 10 && n.alive; i++) g.onGatherHit(n);
       tries++;
     }
